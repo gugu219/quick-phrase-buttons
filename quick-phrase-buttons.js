@@ -182,6 +182,16 @@
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  function refocusTarget(target) {
+    try {
+      target.focus();
+      if ('value' in target && target.setSelectionRange) {
+        var len = target.value.length;
+        target.setSelectionRange(len, len);
+      }
+    } catch (e) {}
+  }
+
   function insertPhrase(phrase) {
     var target = (pendingTarget && document.contains(pendingTarget)) ? pendingTarget
       : (lastTarget && document.contains(lastTarget)) ? lastTarget
@@ -287,6 +297,9 @@
             setStatus('送信したよ: ' + phrase);
           } else {
             setStatus('Enterは送ったけど、送信できなかったみたい');
+          }
+          refocusTarget(target);
+          if (false) {
           }
         }, 120);
       }, 60);
