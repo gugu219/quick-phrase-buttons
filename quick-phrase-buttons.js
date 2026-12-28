@@ -618,6 +618,7 @@
         } catch (err) { /* ドラッグ情報が設定できなくても並べ替えは続ける */ }
       });
       btn.addEventListener('dragend', function () {
+        if (!grid.contains(btn)) return; // タブへ移したあとは何もしない
         btn.classList.remove('dragging');
         draggedBtn = null;
         suppressClickUntil = Date.now() + 350;
