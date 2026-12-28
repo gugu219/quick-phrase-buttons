@@ -9,14 +9,18 @@
 
   var STORAGE_KEY = 'quickPhraseButtons.v1';
   var state = {
-    phrases: ['おはよう', 'ありがとう', 'こんにちは', 'おつかれさま', 'よろしくね'],
+    items: [
+      { text: 'おはよう', color: 'pink', tab: null },
+      { text: 'ありがとう', color: 'pink', tab: null },
+      { text: 'こんにちは', color: 'pink', tab: null },
+      { text: 'おつかれさま', color: 'pink', tab: null },
+      { text: 'よろしくね', color: 'pink', tab: null }
+    ],
+    tabNames: [],
+    activeView: 'メイン',
     fontSize: 14,
     sendEnter: false,
     locked: false,
-    color: 'pink',
-    colors: [],
-    tabs: null,
-    activeTab: 0,
     panelWidth: null,
     panelHeight: null,
     opacity: 0.88,
@@ -43,45 +47,67 @@
 
   try {
     var saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (saved && Array.isArray(saved.phrases) && saved.phrases.length) {
-      state.phrases = saved.phrases.filter(function (p) { return typeof p === 'string' && p.trim(); });
+    if (saved && Array.isArray(saved.items) && saved.items.length) {
+      state.items = saved.items.filter(function (it) {
+        return it && typeof it.text === 'string' && it.text.trim();
+      }).map(function (it) {
+        return {
+          text: it.text,
+          color: THEMES[it.color] ? it.color : 'pink',
+          tab: (typeof it.tab === 'string' && it.tab && it.tab !== 'メイン') ? it.tab : null
+        };
+      });
+      state.tabNames = Array.isArray(saved.tabNames)
+        ? saved.tabNames.filter(function (n) { return typeof n === 'string' && n && n !== 'メイン'; })
+        : [];
+    } else if (saved && Array.isArray(saved.tabs) && saved.tabs.length) {
+      // 前の形（タブごとにボタン）から移行：メインの分はタブなし、他はそのタブの小分け
+      var migrated = [];
+      var names = [];
+      saved.tabs.forEach(function (t) {
+        if (!t || !Array.isArray(t.phrases)) return;
+        var tabName = (typeof t.name === 'string' && t.name && t.name !== 'メイン') ? t.name : null;
+        if (tabName && names.indexOf(tabName) === -1) names.push(tabName);
+        t.phrases.forEach(function (text, i) {
+          if (typeof text !== 'string' || !text.trim()) return;
+          migrated.push({
+            text: text,
+            color: (t.colors && THEMES[t.colors[i]]) ? t.colors[i] : 'pink',
+            tab: tabName
+          });
+        });
+      });
+      if (migrated.length) {
+        state.items = migrated;
+        state.tabNames = names;
+      }
+    } else if (saved && Array.isArray(saved.phrases) && saved.phrases.length) {
+      var baseColor = THEMES[saved.color] ? saved.color : 'pink';
+      state.items = saved.phrases.filter(function (p) {
+        return typeof p === 'string' && p.trim();
+      }).map(function (text, i) {
+        return {
+          text: text,
+          color: (saved.colors && THEMES[saved.colors[i]]) ? saved.colors[i] : baseColor,
+          tab: null
+        };
+      });
+    }
+    state.items.forEach(function (it) {
+      if (it.tab && state.tabNames.indexOf(it.tab) === -1) state.tabNames.push(it.tab);
+    });
+    if (saved && typeof saved.activeView === 'string') state.activeView = saved.activeView;
+    if (state.activeView !== 'メイン' && state.tabNames.indexOf(state.activeView) === -1) {
+      state.activeView = 'メイン';
     }
     if (saved && saved.fontSize >= 10 && saved.fontSize <= 28) state.fontSize = saved.fontSize;
     if (saved && typeof saved.sendEnter === 'boolean') state.sendEnter = saved.sendEnter;
     if (saved && typeof saved.locked === 'boolean') state.locked = saved.locked;
-    if (saved && THEMES[saved.color]) state.color = saved.color;
-    if (saved && Array.isArray(saved.colors)) {
-      state.colors = saved.colors.map(function (c) { return THEMES[c] ? c : 'pink'; });
-    }
-    if (saved && Array.isArray(saved.tabs) && saved.tabs.length) state.tabs = saved.tabs;
-    if (saved && typeof saved.activeTab === 'number') state.activeTab = saved.activeTab;
     if (saved && saved.panelWidth >= 200 && saved.panelWidth <= 720) state.panelWidth = saved.panelWidth;
     if (saved && saved.panelHeight >= 160 && saved.panelHeight <= 1200) state.panelHeight = saved.panelHeight;
     if (saved && saved.opacity >= 0.5 && saved.opacity <= 1) state.opacity = saved.opacity;
     if (saved && saved.pos && typeof saved.pos.x === 'number' && typeof saved.pos.y === 'number') state.pos = saved.pos;
   } catch (e) { /* 保存データが読めない場合は初期値を使う */ }
-
-  // ボタンごとの色を用意する（前の全体テーマがあれば、それを全ボタンに引き継ぐ）
-  state.colors = state.phrases.map(function (_, i) {
-    return THEMES[state.colors[i]] ? state.colors[i] : state.color;
-  });
-
-  // タブを用意する（今までのボタンは最初のタブに入る）
-  if (!state.tabs) {
-    state.tabs = [{ name: 'メイン', phrases: state.phrases, colors: state.colors }];
-  }
-  state.tabs = state.tabs.filter(function (t) { return t && Array.isArray(t.phrases); }).map(function (t) {
-    var phrases = t.phrases.filter(function (x) { return typeof x === 'string' && x.trim(); });
-    if (!phrases.length) phrases = ['おはよう'];
-    var colors = phrases.map(function (_, i) {
-      return (t.colors && THEMES[t.colors[i]]) ? t.colors[i] : 'pink';
-    });
-    return { name: (typeof t.name === 'string' && t.name.trim()) ? t.name : 'タブ', phrases: phrases, colors: colors };
-  });
-  if (!state.tabs.length) state.tabs = [{ name: 'メイン', phrases: state.phrases, colors: state.colors }];
-  if (state.activeTab < 0 || state.activeTab >= state.tabs.length) state.activeTab = 0;
-
-  function currentTab() { return state.tabs[state.activeTab]; }
 
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境ではそのまま使う */ }
@@ -262,7 +288,6 @@
     '.tab{border:1px solid #6d2145;background:#2a0e1e;color:#f0a0c3;border-radius:999px;',
     'padding:5px 14px;cursor:pointer;font-size:13px;font-weight:700;white-space:nowrap;flex:none}',
     '.tab.active{background:#d6336c;border-color:#ff5c8a;color:#fff}',
-    '.tab.add{padding:5px 10px}',
     '.tab.drop-target{background:#ff5c8a;color:#fff;border-color:#fff;transform:scale(1.08)}',
     '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:2px}',
     '.phrase{border:2px solid #ff5c8a;border-radius:12px;cursor:grab;padding:10px 6px;font-weight:700;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.45);',
@@ -273,6 +298,10 @@
     '.swatch{width:28px;height:28px;border-radius:999px;border:2px solid #fff;cursor:pointer;padding:0;',
     'box-shadow:0 0 0 1px rgba(0,0,0,.18)}',
     '.swatch.selected{box-shadow:0 0 0 3px #ff5c8a}',
+    '.tabedit{display:none;padding:8px 2px 2px;border-top:1px solid #6d2145;margin-top:8px;font-size:12px;color:#ffd6e8}',
+    '.tabedit .row{display:flex;gap:6px;align-items:center;padding:3px 0}',
+    '.tabedit input{flex:1;padding:5px 8px;border:1px solid #ff5c8a;border-radius:8px;background:#2a0e1e;color:#fff;font-weight:700;min-width:0}',
+    '.tabedit .name{flex:1;word-break:break-word}',
     '.settings{display:none;padding-top:8px;border-top:1px solid #6d2145;margin-top:8px;color:#ffd6e8}',
     '.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px}',
     '.controls label{display:flex;align-items:center;gap:4px;cursor:pointer}',
@@ -295,7 +324,7 @@
   panel.className = 'panel';
   shadow.appendChild(panel);
 
-  // 上のバー：左に終了・設定・色・ロック、右端に大きめの移動マーク（離して置く）
+  // 上のバー：左に終了・設定・色・ロック・タブ編集、右端に大きめの移動マーク（離して置く）
   var topbar = document.createElement('div');
   topbar.className = 'topbar';
 
@@ -318,10 +347,10 @@
   var lockBtn = document.createElement('button');
   lockBtn.className = 'icon';
 
-  var addTabBtn = document.createElement('button');
-  addTabBtn.className = 'icon';
-  addTabBtn.textContent = '📑';
-  addTabBtn.title = 'タブ追加';
+  var tabEditBtn = document.createElement('button');
+  tabEditBtn.className = 'icon';
+  tabEditBtn.textContent = '📑';
+  tabEditBtn.title = 'タブの追加・編集';
 
   var spacer = document.createElement('div');
   spacer.className = 'spacer';
@@ -335,12 +364,12 @@
   topbar.appendChild(settingsBtn);
   topbar.appendChild(colorBtn);
   topbar.appendChild(lockBtn);
-  topbar.appendChild(addTabBtn);
+  topbar.appendChild(tabEditBtn);
   topbar.appendChild(spacer);
   topbar.appendChild(moveHandle);
   panel.appendChild(topbar);
 
-  // タブ（押すとその種類のボタンに切り替わる）
+  // タブ（メインには全部出る。タブはその小分け）
   var tabbar = document.createElement('div');
   tabbar.className = 'tabbar';
   panel.appendChild(tabbar);
@@ -373,6 +402,11 @@
     palette.appendChild(sw);
   });
   panel.appendChild(palette);
+
+  // タブの追加・編集（📑を押したときだけ出る）
+  var tabEdit = document.createElement('div');
+  tabEdit.className = 'tabedit';
+  panel.appendChild(tabEdit);
 
   // 設定（⚙を押したときだけ出る）
   var settings = document.createElement('div');
@@ -430,15 +464,10 @@
   opacityLabel.appendChild(opacityInput);
   controls.appendChild(opacityLabel);
 
-  var renameTabBtn = document.createElement('button');
-  renameTabBtn.className = 'btn';
-  renameTabBtn.textContent = 'タブ名変更';
-  controls.appendChild(renameTabBtn);
-
-  var deleteTabBtn = document.createElement('button');
-  deleteTabBtn.className = 'btn';
-  deleteTabBtn.textContent = 'タブ削除';
-  controls.appendChild(deleteTabBtn);
+  var sortColorBtn = document.createElement('button');
+  sortColorBtn.className = 'btn';
+  sortColorBtn.textContent = '色ごとにまとめる';
+  controls.appendChild(sortColorBtn);
 
   var exportBtn = document.createElement('button');
   exportBtn.className = 'btn';
@@ -488,10 +517,27 @@
 
   function setStatus(text) { status.textContent = text; }
 
+  function viewItems() {
+    var entries = [];
+    state.items.forEach(function (item, index) {
+      if (state.activeView === 'メイン' || item.tab === state.activeView) {
+        entries.push({ item: item, index: index });
+      }
+    });
+    return entries;
+  }
+
   settingsBtn.addEventListener('click', function () {
     var open = settings.style.display !== 'block';
     settings.style.display = open ? 'block' : 'none';
     settingsBtn.classList.toggle('active', open);
+  });
+
+  tabEditBtn.addEventListener('click', function () {
+    var open = tabEdit.style.display !== 'block';
+    tabEdit.style.display = open ? 'block' : 'none';
+    tabEditBtn.classList.toggle('active', open);
+    if (open) renderTabEdit();
   });
 
   colorBtn.addEventListener('click', function () {
@@ -504,7 +550,7 @@
   });
 
   editBtn.addEventListener('click', function () {
-    editBox.value = currentTab().phrases.join('\n');
+    editBox.value = viewItems().map(function (e) { return e.item.text; }).join('\n');
     editArea.style.display = 'block';
     editBox.focus();
   });
@@ -513,12 +559,40 @@
     var lines = editBox.value.split(/\r?\n/).map(function (s) { return s.trim(); })
       .filter(function (s) { return s; });
     if (!lines.length) { setStatus('文字を1つ以上入れてね'); return; }
-    currentTab().colors = lines.map(function (_, i) { return currentTab().colors[i] || 'pink'; });
-    currentTab().phrases = lines;
+    var old = viewItems();
+    var newItems = lines.map(function (text, i) {
+      var prev = old[i] ? old[i].item : null;
+      return {
+        text: text,
+        color: prev ? prev.color : 'pink',
+        tab: prev ? prev.tab : (state.activeView === 'メイン' ? null : state.activeView)
+      };
+    });
+    if (state.activeView === 'メイン') {
+      state.items = newItems;
+    } else {
+      var firstIndex = old.length ? old[0].index : state.items.length;
+      state.items = state.items.filter(function (item) { return item.tab !== state.activeView; });
+      Array.prototype.splice.apply(state.items, [Math.min(firstIndex, state.items.length), 0].concat(newItems));
+    }
     save();
     renderButtons();
     editArea.style.display = 'none';
     setStatus('保存したよ');
+  });
+
+  sortColorBtn.addEventListener('click', function () {
+    var order = Object.keys(THEMES);
+    var entries = viewItems();
+    var sorted = entries.slice().sort(function (a, b) {
+      return order.indexOf(a.item.color) - order.indexOf(b.item.color);
+    });
+    entries.forEach(function (entry, i) {
+      state.items[entry.index] = sorted[i].item;
+    });
+    save();
+    renderButtons();
+    setStatus('同じ色をまとめたよ');
   });
 
   function applyPaletteSelection() {
@@ -572,29 +646,36 @@
   var suppressClickUntil = 0;
 
   function saveOrderFromButtons() {
-    var orderedPhrases = [];
-    var orderedColors = [];
+    var indices = [];
     Array.prototype.forEach.call(grid.children, function (btn) {
-      orderedPhrases.push(btn.dataset.phrase);
-      orderedColors.push(btn.dataset.color || 'pink');
+      indices.push(parseInt(btn.dataset.index, 10));
     });
-    if (orderedPhrases.length) {
-      currentTab().phrases = orderedPhrases;
-      currentTab().colors = orderedColors;
-      save();
+    if (!indices.length) return;
+    var orderedItems = indices.map(function (i) { return state.items[i]; });
+    if (state.activeView === 'メイン') {
+      state.items = orderedItems;
+    } else {
+      var slots = [];
+      state.items.forEach(function (item, i) {
+        if (item.tab === state.activeView) slots.push(i);
+      });
+      slots.forEach(function (slot, i) {
+        if (orderedItems[i]) state.items[slot] = orderedItems[i];
+      });
     }
+    save();
   }
 
   function renderButtons() {
     grid.textContent = '';
-    currentTab().phrases.forEach(function (phrase, index) {
-      var colorKey = THEMES[currentTab().colors[index]] ? currentTab().colors[index] : 'pink';
+    viewItems().forEach(function (entry) {
+      var item = entry.item;
+      var index = entry.index;
+      var colorKey = THEMES[item.color] ? item.color : 'pink';
       var theme = THEMES[colorKey];
       var btn = document.createElement('button');
       btn.className = 'phrase';
-      btn.textContent = phrase;
-      btn.dataset.phrase = phrase;
-      btn.dataset.color = colorKey;
+      btn.textContent = item.text;
       btn.dataset.index = String(index);
       btn.style.background = theme.bg;
       btn.style.borderColor = theme.border;
@@ -606,13 +687,13 @@
       btn.addEventListener('click', function () {
         if (Date.now() < suppressClickUntil) return;
         if (colorMode) {
-          currentTab().colors[index] = selectedColor;
+          item.color = selectedColor;
           save();
           renderButtons();
-          setStatus('「' + phrase + '」を' + THEMES[selectedColor].label + 'にしたよ');
+          setStatus('「' + item.text + '」を' + THEMES[selectedColor].label + 'にしたよ');
           return;
         }
-        insertPhrase(phrase);
+        insertPhrase(item.text);
       });
       btn.addEventListener('dragstart', function (e) {
         if (state.locked || colorMode) { e.preventDefault(); return; }
@@ -620,7 +701,7 @@
         btn.classList.add('dragging');
         try {
           e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', phrase);
+          e.dataTransfer.setData('text/plain', item.text);
         } catch (err) { /* ドラッグ情報が設定できなくても並べ替えは続ける */ }
       });
       btn.addEventListener('dragend', function () {
@@ -635,6 +716,7 @@
       btn.addEventListener('dragover', function (e) {
         if (!draggedBtn || draggedBtn === btn) return;
         e.preventDefault();
+        try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
         var rect = btn.getBoundingClientRect();
         var after = (e.clientY - rect.top) > rect.height / 2 ||
           ((e.clientY - rect.top) > 0 && (e.clientX - rect.left) > rect.width / 2 &&
@@ -654,13 +736,195 @@
   grid.addEventListener('dragover', function (e) {
     if (draggedBtn) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (err) {} }
   });
+  grid.addEventListener('drop', function (e) { e.preventDefault(); });
   tabbar.addEventListener('dragover', function (e) {
     if (draggedBtn) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (err) {} }
   });
   panel.addEventListener('dragover', function (e) {
     if (draggedBtn) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (err) {} }
   });
-  grid.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  function renderTabs() {
+    tabbar.textContent = '';
+    ['メイン'].concat(state.tabNames).forEach(function (name) {
+      var btn = document.createElement('button');
+      btn.className = 'tab' + (name === state.activeView ? ' active' : '');
+      btn.textContent = name;
+      btn.addEventListener('click', function () {
+        state.activeView = name;
+        save();
+        renderTabs();
+        renderButtons();
+        setStatus(name === 'メイン' ? '全部のボタンだよ' : '「' + name + '」に切り替えたよ');
+      });
+      btn.addEventListener('dragover', function (e) {
+        if (!draggedBtn) return;
+        e.preventDefault();
+        try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+        btn.classList.add('drop-target');
+      });
+      btn.addEventListener('dragleave', function () { btn.classList.remove('drop-target'); });
+      btn.addEventListener('drop', function (e) {
+        e.preventDefault();
+        btn.classList.remove('drop-target');
+        if (!draggedBtn) return;
+        var item = state.items[parseInt(draggedBtn.dataset.index, 10)];
+        if (!item) return;
+        item.tab = name === 'メイン' ? null : name;
+        draggedBtn = null;
+        suppressClickUntil = Date.now() + 350;
+        save();
+        renderButtons();
+        setStatus(name === 'メイン'
+          ? '「' + item.text + '」をタブから外したよ（メインには残るよ）'
+          : '「' + item.text + '」を「' + name + '」に入れたよ（メインにも出るよ）');
+      });
+      tabbar.appendChild(btn);
+    });
+  }
+
+  function renderTabEdit() {
+    tabEdit.textContent = '';
+
+    var addRow = document.createElement('div');
+    addRow.className = 'row';
+    var nameInput = document.createElement('input');
+    nameInput.placeholder = '新しいタブの名前（例：挨拶）';
+    var addBtn = document.createElement('button');
+    addBtn.className = 'btn primary';
+    addBtn.textContent = 'タブ追加';
+    addBtn.addEventListener('click', function () {
+      var name = nameInput.value.trim();
+      if (!name || name === 'メイン') { setStatus('タブの名前を入れてね'); return; }
+      if (state.tabNames.indexOf(name) !== -1) { setStatus('そのタブはもうあるよ'); return; }
+      state.tabNames.push(name);
+      save();
+      renderTabs();
+      renderTabEdit();
+      setStatus('「' + name + '」タブを作ったよ。メインからボタンをドラッグして入れてね');
+    });
+    addRow.appendChild(nameInput);
+    addRow.appendChild(addBtn);
+    tabEdit.appendChild(addRow);
+
+    state.tabNames.forEach(function (name) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      var label = document.createElement('span');
+      label.className = 'name';
+      label.textContent = name;
+      var renameBtn = document.createElement('button');
+      renameBtn.className = 'btn';
+      renameBtn.textContent = '名前変更';
+      renameBtn.addEventListener('click', function () {
+        var newName = window.prompt('タブの名前', name);
+        if (!newName || !newName.trim() || newName.trim() === 'メイン') return;
+        newName = newName.trim();
+        if (state.tabNames.indexOf(newName) !== -1) { setStatus('そのタブはもうあるよ'); return; }
+        state.tabNames[state.tabNames.indexOf(name)] = newName;
+        state.items.forEach(function (item) { if (item.tab === name) item.tab = newName; });
+        if (state.activeView === name) state.activeView = newName;
+        save();
+        renderTabs();
+        renderTabEdit();
+        renderButtons();
+        setStatus('タブ名を「' + newName + '」にしたよ');
+      });
+      var deleteBtn = document.createElement('button');
+      deleteBtn.className = 'btn';
+      deleteBtn.textContent = '削除';
+      deleteBtn.addEventListener('click', function () {
+        if (!window.confirm('「' + name + '」タブを消す？中のボタンはメインに残るよ')) return;
+        state.tabNames = state.tabNames.filter(function (n) { return n !== name; });
+        state.items.forEach(function (item) { if (item.tab === name) item.tab = null; });
+        if (state.activeView === name) state.activeView = 'メイン';
+        save();
+        renderTabs();
+        renderTabEdit();
+        renderButtons();
+        setStatus('「' + name + '」タブを消したよ。ボタンはメインに残ってるよ');
+      });
+      row.appendChild(label);
+      row.appendChild(renameBtn);
+      row.appendChild(deleteBtn);
+      tabEdit.appendChild(row);
+    });
+  }
+
+  exportBtn.addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'quick-phrase-backup.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    setStatus('バックアップを保存したよ');
+  });
+
+  importBtn.addEventListener('click', function () { importInput.click(); });
+  importInput.addEventListener('change', function () {
+    var file = importInput.files && importInput.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result));
+        var items = null;
+        var tabNames = [];
+        if (data && Array.isArray(data.items) && data.items.length) {
+          items = data.items.filter(function (it) { return it && typeof it.text === 'string' && it.text.trim(); })
+            .map(function (it) {
+              return {
+                text: it.text,
+                color: THEMES[it.color] ? it.color : 'pink',
+                tab: (typeof it.tab === 'string' && it.tab && it.tab !== 'メイン') ? it.tab : null
+              };
+            });
+          tabNames = Array.isArray(data.tabNames)
+            ? data.tabNames.filter(function (n) { return typeof n === 'string' && n && n !== 'メイン'; })
+            : [];
+          items.forEach(function (it) {
+            if (it.tab && tabNames.indexOf(it.tab) === -1) tabNames.push(it.tab);
+          });
+        } else if (data && Array.isArray(data.tabs) && data.tabs.length) {
+          items = [];
+          data.tabs.forEach(function (t) {
+            if (!t || !Array.isArray(t.phrases)) return;
+            var tabName = (typeof t.name === 'string' && t.name && t.name !== 'メイン') ? t.name : null;
+            if (tabName && tabNames.indexOf(tabName) === -1) tabNames.push(tabName);
+            t.phrases.forEach(function (text, i) {
+              if (typeof text !== 'string' || !text.trim()) return;
+              items.push({
+                text: text,
+                color: (t.colors && THEMES[t.colors[i]]) ? t.colors[i] : 'pink',
+                tab: tabName
+              });
+            });
+          });
+        }
+        if (!items || !items.length) throw new Error('bad');
+        state.items = items;
+        state.tabNames = tabNames;
+        state.activeView = 'メイン';
+        if (data.fontSize >= 10 && data.fontSize <= 28) state.fontSize = data.fontSize;
+        if (typeof data.sendEnter === 'boolean') state.sendEnter = data.sendEnter;
+        if (data.opacity >= 0.5 && data.opacity <= 1) state.opacity = data.opacity;
+        fontInput.value = String(state.fontSize);
+        sendCheck.checked = state.sendEnter;
+        opacityInput.value = String(Math.round(state.opacity * 100));
+        save();
+        renderTabs();
+        renderButtons();
+        setStatus('バックアップを読み込んだよ');
+      } catch (e) {
+        setStatus('このファイルは読み込めなかったよ');
+      }
+      importInput.value = '';
+    };
+    reader.readAsText(file);
+  });
 
   // 右上の移動マークを掴んでパネルを移動
   var moveOffset = null;
@@ -704,141 +968,6 @@
   resizeHandle.addEventListener('pointerup', function () {
     if (resizeStart) save();
     resizeStart = null;
-  });
-
-
-  function addTab() {
-    var name = window.prompt('タブの名前を入れてね（例：挨拶）');
-    if (!name || !name.trim()) return;
-    state.tabs.push({ name: name.trim(), phrases: ['おはよう'], colors: ['pink'] });
-    state.activeTab = state.tabs.length - 1;
-    save();
-    renderTabs();
-    renderButtons();
-    setStatus('「' + name.trim() + '」タブを作ったよ。⚙の文字を編集でボタンを入れてね');
-  }
-  addTabBtn.addEventListener('click', addTab);
-
-  function renderTabs() {
-    tabbar.textContent = '';
-    state.tabs.forEach(function (tab, i) {
-      var btn = document.createElement('button');
-      btn.className = 'tab' + (i === state.activeTab ? ' active' : '');
-      btn.textContent = tab.name;
-      btn.addEventListener('click', function () {
-        state.activeTab = i;
-        save();
-        renderTabs();
-        renderButtons();
-        setStatus('「' + tab.name + '」に切り替えたよ');
-      });
-      btn.addEventListener('dragover', function (e) {
-        if (!draggedBtn) return;
-        e.preventDefault();
-        try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
-        if (i !== state.activeTab) btn.classList.add('drop-target');
-      });
-      btn.addEventListener('dragleave', function () { btn.classList.remove('drop-target'); });
-      btn.addEventListener('drop', function (e) {
-        e.preventDefault();
-        btn.classList.remove('drop-target');
-        if (!draggedBtn || i === state.activeTab) return;
-        var fromIndex = parseInt(draggedBtn.dataset.index, 10);
-        var phrase = currentTab().phrases[fromIndex];
-        var color = currentTab().colors[fromIndex] || 'pink';
-        if (typeof phrase !== 'string') return;
-        currentTab().phrases.splice(fromIndex, 1);
-        currentTab().colors.splice(fromIndex, 1);
-        if (!currentTab().phrases.length) {
-          currentTab().phrases = ['おはよう'];
-          currentTab().colors = ['pink'];
-        }
-        state.tabs[i].phrases.push(phrase);
-        state.tabs[i].colors.push(color);
-        draggedBtn = null;
-        suppressClickUntil = Date.now() + 350;
-        save();
-        renderButtons();
-        setStatus('「' + phrase + '」を「' + tab.name + '」タブに移したよ');
-      });
-      tabbar.appendChild(btn);
-    });
-    var addBtn = document.createElement('button');
-    addBtn.className = 'tab add';
-    addBtn.textContent = '＋';
-    addBtn.title = 'タブを追加';
-    addBtn.addEventListener('click', addTab);
-    tabbar.appendChild(addBtn);
-  }
-
-  renameTabBtn.addEventListener('click', function () {
-    var name = window.prompt('タブの名前', currentTab().name);
-    if (!name || !name.trim()) return;
-    currentTab().name = name.trim();
-    save();
-    renderTabs();
-    setStatus('タブ名を「' + name.trim() + '」にしたよ');
-  });
-
-  deleteTabBtn.addEventListener('click', function () {
-    if (state.tabs.length <= 1) { setStatus('タブは1つ以上必要だよ'); return; }
-    if (!window.confirm('「' + currentTab().name + '」タブと中のボタンを消す？')) return;
-    state.tabs.splice(state.activeTab, 1);
-    state.activeTab = 0;
-    save();
-    renderTabs();
-    renderButtons();
-    setStatus('タブを消したよ');
-  });
-
-  exportBtn.addEventListener('click', function () {
-    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'quick-phrase-backup.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    setStatus('バックアップを保存したよ');
-  });
-
-  importBtn.addEventListener('click', function () { importInput.click(); });
-  importInput.addEventListener('change', function () {
-    var file = importInput.files && importInput.files[0];
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function () {
-      try {
-        var data = JSON.parse(String(reader.result));
-        if (!data || !Array.isArray(data.tabs) || !data.tabs.length) throw new Error('bad');
-        state.tabs = data.tabs.filter(function (t) { return t && Array.isArray(t.phrases); }).map(function (t) {
-          var phrases = t.phrases.filter(function (x) { return typeof x === 'string' && x.trim(); });
-          if (!phrases.length) phrases = ['おはよう'];
-          return {
-            name: (typeof t.name === 'string' && t.name.trim()) ? t.name : 'タブ',
-            phrases: phrases,
-            colors: phrases.map(function (_, i) { return (t.colors && THEMES[t.colors[i]]) ? t.colors[i] : 'pink'; })
-          };
-        });
-        if (!state.tabs.length) throw new Error('bad');
-        state.activeTab = 0;
-        if (data.fontSize >= 10 && data.fontSize <= 28) state.fontSize = data.fontSize;
-        if (typeof data.sendEnter === 'boolean') state.sendEnter = data.sendEnter;
-        if (data.opacity >= 0.5 && data.opacity <= 1) state.opacity = data.opacity;
-        fontInput.value = String(state.fontSize);
-        sendCheck.checked = state.sendEnter;
-        opacityInput.value = String(Math.round(state.opacity * 100));
-        save();
-        renderTabs();
-        renderButtons();
-        setStatus('バックアップを読み込んだよ');
-      } catch (e) {
-        setStatus('このファイルは読み込めなかったよ');
-      }
-      importInput.value = '';
-    };
-    reader.readAsText(file);
   });
 
   renderTabs();
