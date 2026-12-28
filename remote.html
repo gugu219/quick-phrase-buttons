@@ -70,6 +70,22 @@
       if (Array.isArray(saved.items) && saved.items.length) state.items = saved.items;
     }
   } catch (e) {}
+  if (location.hash.indexOf('#data=') === 0) {
+    try {
+      var b64 = location.hash.slice(6).replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      var imported = JSON.parse(decodeURIComponent(escape(atob(b64))));
+      if (Array.isArray(imported.items) && imported.items.length) {
+        state.items = imported.items.filter(function (it) {
+          return it && typeof it.text === 'string' && it.text.trim();
+        }).map(function (it) {
+          return { text:it.text, color:THEMES[it.color] ? it.color : 'pink' };
+        });
+      }
+      if (typeof imported.code === 'string') state.code = imported.code;
+      history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) {}
+  }
   var urlCode = new URLSearchParams(location.search).get('code');
   if (urlCode) state.code = urlCode.replace(/[^a-zA-Z0-9_-]/g, '');
   var codeInput = document.getElementById('code');
