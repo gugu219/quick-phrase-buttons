@@ -14,6 +14,7 @@
     sendEnter: false,
     locked: false,
     color: 'pink',
+    colors: [],
     pos: null
   };
 
@@ -36,8 +37,16 @@
     if (saved && typeof saved.sendEnter === 'boolean') state.sendEnter = saved.sendEnter;
     if (saved && typeof saved.locked === 'boolean') state.locked = saved.locked;
     if (saved && THEMES[saved.color]) state.color = saved.color;
+    if (saved && Array.isArray(saved.colors)) {
+      state.colors = saved.colors.map(function (c) { return THEMES[c] ? c : 'pink'; });
+    }
     if (saved && saved.pos && typeof saved.pos.x === 'number' && typeof saved.pos.y === 'number') state.pos = saved.pos;
   } catch (e) { /* 保存データが読めない場合は初期値を使う */ }
+
+  // ボタンごとの色を用意する（前の全体テーマがあれば、それを全ボタンに引き継ぐ）
+  state.colors = state.phrases.map(function (_, i) {
+    return THEMES[state.colors[i]] ? state.colors[i] : state.color;
+  });
 
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境ではそのまま使う */ }
@@ -203,37 +212,38 @@
   var style = document.createElement('style');
   style.textContent = [
     ':host{all:initial}',
-    '.panel{width:300px;max-width:92vw;background:var(--panel-bg,#fff0f6);border:2px solid var(--border,#f0a0c3);border-radius:16px;',
+    '.panel{width:300px;max-width:92vw;background:#fff7fa;border:2px solid #f0c3d8;border-radius:16px;',
     'box-shadow:0 8px 28px rgba(160,80,110,.28);font-family:"Yu Gothic UI","Hiragino Sans",sans-serif;',
-    'color:var(--btn-text,#5a2841);padding:10px;box-sizing:border-box}',
-    '.header{display:flex;align-items:center;justify-content:space-between;cursor:move;',
-    'font-weight:700;font-size:14px;color:var(--accent,#a0506e);padding:2px 2px 8px;user-select:none}',
-    '.close,.lock{border:none;background:#fff;color:var(--accent,#a0506e);border-radius:999px;width:26px;height:26px;',
-    'cursor:pointer;font-size:14px;line-height:1;padding:0}',
-    '.lock.locked{background:var(--btn-bg,#ffb7d5)}',
-    '.header-actions{display:flex;gap:6px;align-items:center}',
-    '.header.locked{cursor:default}',
-    '.hint{font-size:11px;color:var(--accent,#96657c);padding:0 2px 8px}',
-    '.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;overflow:auto;padding:2px}',
-    '.phrase{background:var(--btn-bg,#ffd6e8);border:1px solid var(--border,#f0a0c3);border-radius:12px;color:var(--btn-text,#5a2841);',
-    'cursor:grab;padding:10px 6px;word-break:break-word;line-height:1.35}',
+    'color:#5a2841;padding:8px;box-sizing:border-box}',
+    '.topbar{display:flex;align-items:center;gap:6px;padding:0 0 8px;user-select:none}',
+    '.icon{border:none;background:#fff;color:#a0506e;border-radius:999px;width:30px;height:30px;',
+    'cursor:pointer;font-size:15px;line-height:1;padding:0;flex:none}',
+    '.icon.active{background:#ffd6e8}',
+    '.spacer{flex:1}',
+    '.move{border:none;background:#ffd6e8;color:#a0506e;border-radius:12px;width:52px;height:38px;',
+    'cursor:move;font-size:24px;line-height:1;padding:0;flex:none;touch-action:none}',
+    '.move.locked{opacity:.4;cursor:default}',
+    '.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:52vh;overflow:auto;padding:2px}',
+    '.phrase{border:1px solid #f0a0c3;border-radius:12px;cursor:grab;padding:10px 6px;',
+    'word-break:break-word;line-height:1.35;font-family:inherit}',
     '.phrase:active{cursor:grabbing}',
     '.phrase.dragging{opacity:.45}',
-    '.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:10px;font-size:12px}',
+    '.palette{display:none;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 2px 2px;font-size:12px}',
+    '.swatch{width:28px;height:28px;border-radius:999px;border:2px solid #fff;cursor:pointer;padding:0;',
+    'box-shadow:0 0 0 1px rgba(0,0,0,.18)}',
+    '.swatch.selected{box-shadow:0 0 0 3px #a0506e}',
+    '.settings{display:none;padding-top:8px;border-top:1px solid #f5d3e2;margin-top:8px}',
+    '.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px}',
     '.controls label{display:flex;align-items:center;gap:4px;cursor:pointer}',
-    '.controls input[type=number]{width:52px;padding:3px;border:1px solid var(--border,#f0a0c3);border-radius:8px}',
-    '.btn{background:#fff;border:1px solid var(--border,#f0a0c3);border-radius:999px;color:var(--btn-text,#5a2841);',
+    '.controls input[type=number]{width:52px;padding:3px;border:1px solid #f0a0c3;border-radius:8px}',
+    '.btn{background:#fff;border:1px solid #f0a0c3;border-radius:999px;color:#5a2841;',
     'padding:5px 12px;cursor:pointer;font-size:12px}',
-    '.btn.primary{background:var(--btn-bg,#ffb7d5);font-weight:700}',
-    '.status{font-size:11px;color:var(--accent,#96657c);min-height:16px;padding-top:6px;word-break:break-word}',
+    '.btn.primary{background:#ffb7d5;font-weight:700}',
+    '.status{font-size:11px;color:#96657c;min-height:15px;padding-top:6px;word-break:break-word}',
     '.edit{display:none;padding-top:8px}',
-    '.edit textarea{width:100%;height:150px;box-sizing:border-box;border:1px solid var(--border,#f0a0c3);',
+    '.edit textarea{width:100%;height:150px;box-sizing:border-box;border:1px solid #f0a0c3;',
     'border-radius:10px;padding:8px;font-family:inherit;font-size:13px;resize:vertical}',
-    '.edit .row{display:flex;gap:8px;justify-content:flex-end;padding-top:8px}',
-    '.swatches{display:flex;align-items:center;gap:6px;padding-top:8px;font-size:12px}',
-    '.swatch{width:22px;height:22px;border-radius:999px;border:2px solid #fff;cursor:pointer;padding:0;',
-    'box-shadow:0 0 0 1px rgba(0,0,0,.15)}',
-    '.swatch.selected{box-shadow:0 0 0 2px var(--accent,#a0506e)}'
+    '.edit .row{display:flex;gap:8px;justify-content:flex-end;padding-top:8px}'
   ].join('');
   shadow.appendChild(style);
 
@@ -241,34 +251,77 @@
   panel.className = 'panel';
   shadow.appendChild(panel);
 
-  var header = document.createElement('div');
-  header.className = 'header';
-  var title = document.createElement('span');
-  title.textContent = '定型文ボタン 🎀';
-  var headerActions = document.createElement('div');
-  headerActions.className = 'header-actions';
-  var lockBtn = document.createElement('button');
-  lockBtn.className = 'lock';
+  // 上のバー：左に終了・設定・色・ロック、右端に大きめの移動マーク（離して置く）
+  var topbar = document.createElement('div');
+  topbar.className = 'topbar';
+
   var closeBtn = document.createElement('button');
-  closeBtn.className = 'close';
+  closeBtn.className = 'icon';
   closeBtn.textContent = '×';
   closeBtn.title = '閉じる（ブックマークをもう一度押すと開く）';
   closeBtn.addEventListener('click', function () { host.style.display = 'none'; });
-  headerActions.appendChild(lockBtn);
-  headerActions.appendChild(closeBtn);
-  header.appendChild(title);
-  header.appendChild(headerActions);
-  panel.appendChild(header);
 
-  var hint = document.createElement('div');
-  hint.className = 'hint';
-  hint.textContent = '押すと入力／掴んで動かすと並べ替え';
-  panel.appendChild(hint);
+  var settingsBtn = document.createElement('button');
+  settingsBtn.className = 'icon';
+  settingsBtn.textContent = '⚙';
+  settingsBtn.title = '設定';
 
+  var colorBtn = document.createElement('button');
+  colorBtn.className = 'icon';
+  colorBtn.textContent = '🎨';
+  colorBtn.title = 'ボタンの色を変える';
+
+  var lockBtn = document.createElement('button');
+  lockBtn.className = 'icon';
+
+  var spacer = document.createElement('div');
+  spacer.className = 'spacer';
+
+  var moveHandle = document.createElement('button');
+  moveHandle.className = 'move';
+  moveHandle.textContent = '⠿';
+  moveHandle.title = '掴んで移動';
+
+  topbar.appendChild(closeBtn);
+  topbar.appendChild(settingsBtn);
+  topbar.appendChild(colorBtn);
+  topbar.appendChild(lockBtn);
+  topbar.appendChild(spacer);
+  topbar.appendChild(moveHandle);
+  panel.appendChild(topbar);
+
+  // 使うときはボタンだけ
   var grid = document.createElement('div');
   grid.className = 'grid';
   panel.appendChild(grid);
 
+  // 色パレット（🎨を押したときだけ出る）
+  var colorMode = false;
+  var selectedColor = 'pink';
+  var palette = document.createElement('div');
+  palette.className = 'palette';
+  var paletteLabel = document.createElement('span');
+  paletteLabel.textContent = '色を選んで、変えたいボタンを押してね';
+  palette.appendChild(paletteLabel);
+  var swatchBtns = {};
+  Object.keys(THEMES).forEach(function (key) {
+    var sw = document.createElement('button');
+    sw.className = 'swatch';
+    sw.style.background = THEMES[key].bg;
+    sw.title = THEMES[key].label;
+    sw.addEventListener('click', function () {
+      selectedColor = key;
+      applyPaletteSelection();
+      setStatus(THEMES[key].label + 'を選んだよ。変えたいボタンを押してね');
+    });
+    swatchBtns[key] = sw;
+    palette.appendChild(sw);
+  });
+  panel.appendChild(palette);
+
+  // 設定（⚙を押したときだけ出る）
+  var settings = document.createElement('div');
+  settings.className = 'settings';
   var controls = document.createElement('div');
   controls.className = 'controls';
 
@@ -306,29 +359,7 @@
   editBtn.className = 'btn';
   editBtn.textContent = '文字を編集';
   controls.appendChild(editBtn);
-  panel.appendChild(controls);
-
-  var colorRow = document.createElement('div');
-  colorRow.className = 'swatches';
-  var colorLabel = document.createElement('span');
-  colorLabel.textContent = '色';
-  colorRow.appendChild(colorLabel);
-  var swatchBtns = {};
-  Object.keys(THEMES).forEach(function (key) {
-    var sw = document.createElement('button');
-    sw.className = 'swatch';
-    sw.style.background = THEMES[key].bg;
-    sw.title = THEMES[key].label;
-    sw.addEventListener('click', function () {
-      state.color = key;
-      save();
-      applyTheme();
-      setStatus('色を' + THEMES[key].label + 'にしたよ');
-    });
-    swatchBtns[key] = sw;
-    colorRow.appendChild(sw);
-  });
-  panel.appendChild(colorRow);
+  settings.appendChild(controls);
 
   var editArea = document.createElement('div');
   editArea.className = 'edit';
@@ -346,13 +377,29 @@
   editRow.appendChild(cancelBtn);
   editRow.appendChild(saveBtn);
   editArea.appendChild(editRow);
-  panel.appendChild(editArea);
+  settings.appendChild(editArea);
+  panel.appendChild(settings);
 
   var status = document.createElement('div');
   status.className = 'status';
   panel.appendChild(status);
 
   function setStatus(text) { status.textContent = text; }
+
+  settingsBtn.addEventListener('click', function () {
+    var open = settings.style.display !== 'block';
+    settings.style.display = open ? 'block' : 'none';
+    settingsBtn.classList.toggle('active', open);
+  });
+
+  colorBtn.addEventListener('click', function () {
+    colorMode = !colorMode;
+    palette.style.display = colorMode ? 'flex' : 'none';
+    colorBtn.classList.toggle('active', colorMode);
+    setStatus(colorMode
+      ? '色を選んで、変えたいボタンを押してね'
+      : '色の変更を終わったよ');
+  });
 
   editBtn.addEventListener('click', function () {
     editBox.value = state.phrases.join('\n');
@@ -364,6 +411,7 @@
     var lines = editBox.value.split(/\r?\n/).map(function (s) { return s.trim(); })
       .filter(function (s) { return s; });
     if (!lines.length) { setStatus('文字を1つ以上入れてね'); return; }
+    state.colors = lines.map(function (_, i) { return state.colors[i] || 'pink'; });
     state.phrases = lines;
     save();
     renderButtons();
@@ -371,15 +419,9 @@
     setStatus('保存したよ');
   });
 
-  function applyTheme() {
-    var theme = THEMES[state.color] || THEMES.pink;
-    panel.style.setProperty('--btn-bg', theme.bg);
-    panel.style.setProperty('--border', theme.border);
-    panel.style.setProperty('--btn-text', theme.text);
-    panel.style.setProperty('--panel-bg', theme.panel);
-    panel.style.setProperty('--accent', theme.accent);
+  function applyPaletteSelection() {
     Object.keys(swatchBtns).forEach(function (key) {
-      swatchBtns[key].classList.toggle('selected', key === state.color);
+      swatchBtns[key].classList.toggle('selected', key === selectedColor);
     });
   }
 
@@ -402,13 +444,10 @@
   function applyLock() {
     lockBtn.textContent = state.locked ? '🔒' : '🔓';
     lockBtn.title = state.locked ? 'ロック中（押すと解除）' : '位置をロックする';
-    lockBtn.classList.toggle('locked', state.locked);
-    header.classList.toggle('locked', state.locked);
-    hint.textContent = state.locked
-      ? 'ロック中だよ。押すと入力できるよ'
-      : '押すと入力／掴んで動かすと並べ替え';
+    lockBtn.classList.toggle('active', state.locked);
+    moveHandle.classList.toggle('locked', state.locked);
     Array.prototype.forEach.call(grid.children, function (btn) {
-      btn.draggable = !state.locked;
+      btn.draggable = !state.locked && !colorMode;
       btn.style.cursor = state.locked ? 'pointer' : 'grab';
     });
   }
@@ -424,33 +463,49 @@
   var suppressClickUntil = 0;
 
   function saveOrderFromButtons() {
-    var ordered = [];
+    var orderedPhrases = [];
+    var orderedColors = [];
     Array.prototype.forEach.call(grid.children, function (btn) {
-      ordered.push(btn.dataset.phrase);
+      orderedPhrases.push(btn.dataset.phrase);
+      orderedColors.push(btn.dataset.color || 'pink');
     });
-    if (ordered.length) {
-      state.phrases = ordered;
+    if (orderedPhrases.length) {
+      state.phrases = orderedPhrases;
+      state.colors = orderedColors;
       save();
     }
   }
 
   function renderButtons() {
     grid.textContent = '';
-    state.phrases.forEach(function (phrase) {
+    state.phrases.forEach(function (phrase, index) {
+      var colorKey = THEMES[state.colors[index]] ? state.colors[index] : 'pink';
+      var theme = THEMES[colorKey];
       var btn = document.createElement('button');
       btn.className = 'phrase';
       btn.textContent = phrase;
       btn.dataset.phrase = phrase;
+      btn.dataset.color = colorKey;
+      btn.style.background = theme.bg;
+      btn.style.borderColor = theme.border;
+      btn.style.color = theme.text;
       btn.style.fontSize = state.fontSize + 'px';
-      btn.draggable = !state.locked;
+      btn.draggable = !state.locked && !colorMode;
 
       btn.addEventListener('mousedown', captureTarget);
       btn.addEventListener('click', function () {
         if (Date.now() < suppressClickUntil) return;
+        if (colorMode) {
+          state.colors[index] = selectedColor;
+          save();
+          renderButtons();
+          setStatus('「' + phrase + '」を' + THEMES[selectedColor].label + 'にしたよ');
+          return;
+        }
         insertPhrase(phrase);
       });
       btn.addEventListener('dragstart', function (e) {
-        if (state.locked) { e.preventDefault(); return; }
+        if (state.locked || colorMode) { e.preventDefault(); return; }
         draggedBtn = btn;
         btn.classList.add('dragging');
         try {
@@ -463,6 +518,7 @@
         draggedBtn = null;
         suppressClickUntil = Date.now() + 350;
         saveOrderFromButtons();
+        renderButtons();
         setStatus('並び順を保存したよ');
       });
       btn.addEventListener('dragover', function (e) {
@@ -480,7 +536,7 @@
     });
     applySize();
     applyLock();
-    applyTheme();
+    applyPaletteSelection();
   }
 
   grid.addEventListener('dragover', function (e) {
@@ -488,16 +544,16 @@
   });
   grid.addEventListener('drop', function (e) { e.preventDefault(); });
 
-  // ヘッダーを掴んでパネルを移動
+  // 右上の移動マークを掴んでパネルを移動
   var moveOffset = null;
-  header.addEventListener('pointerdown', function (e) {
+  moveHandle.addEventListener('pointerdown', function (e) {
     if (state.locked) return;
-    if (e.target === closeBtn || e.target === lockBtn) return;
     var rect = host.getBoundingClientRect();
     moveOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-    header.setPointerCapture(e.pointerId);
+    moveHandle.setPointerCapture(e.pointerId);
+    e.preventDefault();
   });
-  header.addEventListener('pointermove', function (e) {
+  moveHandle.addEventListener('pointermove', function (e) {
     if (!moveOffset) return;
     var x = Math.max(0, Math.min(window.innerWidth - 60, e.clientX - moveOffset.x));
     var y = Math.max(0, Math.min(window.innerHeight - 40, e.clientY - moveOffset.y));
@@ -507,7 +563,7 @@
     host.style.bottom = 'auto';
     state.pos = { x: x, y: y };
   });
-  header.addEventListener('pointerup', function () {
+  moveHandle.addEventListener('pointerup', function () {
     if (moveOffset) save();
     moveOffset = null;
   });
