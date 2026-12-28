@@ -318,6 +318,11 @@
   var lockBtn = document.createElement('button');
   lockBtn.className = 'icon';
 
+  var addTabBtn = document.createElement('button');
+  addTabBtn.className = 'icon';
+  addTabBtn.textContent = '📑';
+  addTabBtn.title = 'タブ追加';
+
   var spacer = document.createElement('div');
   spacer.className = 'spacer';
 
@@ -330,6 +335,7 @@
   topbar.appendChild(settingsBtn);
   topbar.appendChild(colorBtn);
   topbar.appendChild(lockBtn);
+  topbar.appendChild(addTabBtn);
   topbar.appendChild(spacer);
   topbar.appendChild(moveHandle);
   panel.appendChild(topbar);
@@ -646,7 +652,13 @@
   }
 
   grid.addEventListener('dragover', function (e) {
-    if (draggedBtn) e.preventDefault();
+    if (draggedBtn) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (err) {} }
+  });
+  tabbar.addEventListener('dragover', function (e) {
+    if (draggedBtn) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (err) {} }
+  });
+  panel.addEventListener('dragover', function (e) {
+    if (draggedBtn) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (err) {} }
   });
   grid.addEventListener('drop', function (e) { e.preventDefault(); });
 
@@ -695,6 +707,18 @@
   });
 
 
+  function addTab() {
+    var name = window.prompt('タブの名前を入れてね（例：挨拶）');
+    if (!name || !name.trim()) return;
+    state.tabs.push({ name: name.trim(), phrases: ['おはよう'], colors: ['pink'] });
+    state.activeTab = state.tabs.length - 1;
+    save();
+    renderTabs();
+    renderButtons();
+    setStatus('「' + name.trim() + '」タブを作ったよ。⚙の文字を編集でボタンを入れてね');
+  }
+  addTabBtn.addEventListener('click', addTab);
+
   function renderTabs() {
     tabbar.textContent = '';
     state.tabs.forEach(function (tab, i) {
@@ -709,9 +733,10 @@
         setStatus('「' + tab.name + '」に切り替えたよ');
       });
       btn.addEventListener('dragover', function (e) {
-        if (!draggedBtn || i === state.activeTab) return;
+        if (!draggedBtn) return;
         e.preventDefault();
-        btn.classList.add('drop-target');
+        try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+        if (i !== state.activeTab) btn.classList.add('drop-target');
       });
       btn.addEventListener('dragleave', function () { btn.classList.remove('drop-target'); });
       btn.addEventListener('drop', function (e) {
@@ -742,16 +767,7 @@
     addBtn.className = 'tab add';
     addBtn.textContent = '＋';
     addBtn.title = 'タブを追加';
-    addBtn.addEventListener('click', function () {
-      var name = window.prompt('タブの名前を入れてね（例：挨拶）');
-      if (!name || !name.trim()) return;
-      state.tabs.push({ name: name.trim(), phrases: ['おはよう'], colors: ['pink'] });
-      state.activeTab = state.tabs.length - 1;
-      save();
-      renderTabs();
-      renderButtons();
-      setStatus('「' + name.trim() + '」タブを作ったよ。⚙の文字を編集でボタンを入れてね');
-    });
+    addBtn.addEventListener('click', addTab);
     tabbar.appendChild(addBtn);
   }
 
