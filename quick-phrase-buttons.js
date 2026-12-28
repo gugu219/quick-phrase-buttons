@@ -268,6 +268,7 @@
           var remaining = ('value' in target) ? target.value : target.textContent;
           if (remaining && remaining.indexOf(phrase) === -1) {
             setStatus('送信したよ: ' + phrase);
+            refocusTarget(target);
             return;
           }
           var candidates = Array.prototype.slice.call(
@@ -299,12 +300,11 @@
             setStatus('Enterは送ったけど、送信できなかったみたい');
           }
           refocusTarget(target);
-          if (false) {
-          }
         }, 120);
       }, 60);
     } else {
       setStatus('入れたよ: ' + phrase);
+      refocusTarget(target);
     }
   }
 
