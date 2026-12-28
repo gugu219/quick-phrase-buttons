@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>スマホボタン</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:12px; background:#180812; color:#ffe4ef;
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif; font-weight:700; }
+  h1 { font-size:20px; margin:4px 0 12px; color:#ffb7d5; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  button, input, textarea { font:inherit; font-weight:700; border-radius:10px; }
+  .btn { background:#3a1226; color:#ffd6e8; border:2px solid #ff5c8a; padding:10px 14px; cursor:pointer; }
+  .btn:active { transform:scale(0.97); }
+  input[type="text"] { flex:1; min-width:160px; padding:10px; background:#2a0e1e; color:#fff; border:2px solid #ff5c8a; }
+  #status { min-height:24px; color:#f0a0c3; margin:8px 0; }
+  #grid { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+  .phrase { border:2px solid; color:#fff; padding:16px 10px; font-size:16px; cursor:pointer; word-break:break-word; }
+  .phrase:active { transform:scale(0.97); filter:brightness(1.25); }
+  #editArea { display:none; margin-bottom:10px; }
+  textarea { width:100%; min-height:220px; padding:10px; background:#2a0e1e; color:#fff; border:2px solid #ff5c8a; }
+  .note { color:#f0a0c3; font-size:13px; line-height:1.6; }
+</style>
+</head>
+<body>
+<h1>スマホボタン</h1>
+<div class="bar">
+  <input id="code" type="text" placeholder="連携コードを入れてね" autocomplete="off">
+  <button class="btn" id="saveCode">コード保存</button>
+</div>
+<div class="bar">
+  <button class="btn" id="importBtn">バックアップ読込</button>
+  <button class="btn" id="editBtn">文字を編集</button>
+  <input id="importInput" type="file" accept=".json,application/json" style="display:none">
+</div>
+<div id="editArea">
+  <textarea id="editBox" placeholder="1行に1つずつ書いてね"></textarea>
+  <div class="bar" style="margin-top:8px">
+    <button class="btn" id="saveEdit">保存</button>
+    <button class="btn" id="cancelEdit">やめる</button>
+  </div>
+</div>
+<div id="status"></div>
+<div id="grid"></div>
+<p class="note">パソコンのChromeでボタンパネルを開いて、⚙の「スマホから受ける」にチェックを入れてね。そこに出る連携コードを、このページにも同じものを入れてね。パソコン側でチャット欄をクリックしてから、スマホでボタンを押すと送れるよ。</p>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'quickPhraseRemote.v1';
+  var THEMES = {
+    pink:['#d6336c','#ff5c8a'], red:['#b91c1c','#ef4444'],
+    orange:['#ea580c','#fb923c'], yellow:['#ca8a04','#facc15'],
+    lime:['#65a30d','#a3e635'], green:['#15803d','#4ade80'],
+    teal:['#0f766e','#2dd4bf'], lightblue:['#0891b2','#22d3ee'],
+    blue:['#1d4ed8','#60a5fa'], indigo:['#4338ca','#818cf8'],
+    purple:['#7e22ce','#c084fc'], magenta:['#c026d3','#e879f9'],
+    brown:['#92400e','#d97706'], gray:['#374151','#9ca3af'],
+    black:['#111827','#6b7280']
+  };
+  var state = { code:'', items:[
+    {text:'おはよう',color:'pink'},{text:'ありがとう',color:'pink'},
+    {text:'こんにちは',color:'pink'},{text:'おつかれさま',color:'pink'},
+    {text:'よろしくね',color:'pink'}
+  ]};
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved) {
+      if (typeof saved.code === 'string') state.code = saved.code;
+      if (Array.isArray(saved.items) && saved.items.length) state.items = saved.items;
+    }
+  } catch (e) {}
+  var urlCode = new URLSearchParams(location.search).get('code');
+  if (urlCode) state.code = urlCode.replace(/[^a-zA-Z0-9_-]/g, '');
+  var codeInput = document.getElementById('code');
+  var status = document.getElementById('status');
+  var grid = document.getElementById('grid');
+  codeInput.value = state.code;
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function setStatus(text) { status.textContent = text; }
+  function render() {
+    grid.innerHTML = '';
+    state.items.forEach(function (item) {
+      var theme = THEMES[item.color] || THEMES.pink;
+      var btn = document.createElement('button');
+      btn.className = 'phrase';
+      btn.textContent = item.text;
+      btn.style.background = theme[0];
+      btn.style.borderColor = theme[1];
+      btn.addEventListener('click', function () { send(item.text); });
+      grid.appendChild(btn);
+    });
+  }
+  function send(phrase) {
+    var code = codeInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!code) { setStatus('先に連携コードを入れてね'); return; }
+    state.code = code; save();
+    setStatus('送ってるよ…');
+    fetch('https://ntfy.sh/qpb-' + code, { method:'POST', body:phrase })
+      .then(function (res) { setStatus(res.ok ? '送ったよ: ' + phrase : '送れなかったよ'); })
+      .catch(function () { setStatus('送れなかったよ。電波を確認してね'); });
+  }
+  document.getElementById('saveCode').addEventListener('click', function () {
+    state.code = codeInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    codeInput.value = state.code; save();
+    setStatus(state.code ? 'コードを保存したよ' : 'コードを入れてね');
+  });
+  var importInput = document.getElementById('importInput');
+  document.getElementById('importBtn').addEventListener('click', function () { importInput.click(); });
+  importInput.addEventListener('change', function () {
+    var file = importInput.files && importInput.files[0];
+    if (!file) return;
+    file.text().then(function (text) {
+      var data = JSON.parse(text);
+      var items = [];
+      if (Array.isArray(data.items)) {
+        items = data.items.filter(function (it) {
+          return it && typeof it.text === 'string' && it.text.trim();
+        }).map(function (it) {
+          return { text:it.text, color:THEMES[it.color] ? it.color : 'pink' };
+        });
+      }
+      if (!items.length) { setStatus('このファイルは読み込めなかったよ'); return; }
+      state.items = items; save(); render();
+      setStatus('読み込んだよ（' + items.length + '個）');
+    }).catch(function () { setStatus('このファイルは読み込めなかったよ'); });
+  });
+  var editArea = document.getElementById('editArea');
+  var editBox = document.getElementById('editBox');
+  document.getElementById('editBtn').addEventListener('click', function () {
+    editBox.value = state.items.map(function (it) { return it.text; }).join('\n');
+    editArea.style.display = editArea.style.display === 'block' ? 'none' : 'block';
+  });
+  document.getElementById('cancelEdit').addEventListener('click', function () {
+    editArea.style.display = 'none';
+  });
+  document.getElementById('saveEdit').addEventListener('click', function () {
+    var lines = editBox.value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) { setStatus('文字を1つ以上入れてね'); return; }
+    var old = state.items;
+    state.items = lines.map(function (text, i) {
+      return { text:text, color:old[i] ? old[i].color : 'pink' };
+    });
+    save(); render();
+    editArea.style.display = 'none';
+    setStatus('保存したよ');
+  });
+  render(); save();
+  setStatus(state.code ? 'ボタンを押すとパソコンに送れるよ' : '連携コードを入れてね');
+})();
+</script>
+</body>
+</html>
