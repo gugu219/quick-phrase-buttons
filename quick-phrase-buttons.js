@@ -263,6 +263,7 @@
     'padding:5px 14px;cursor:pointer;font-size:13px;font-weight:700;white-space:nowrap;flex:none}',
     '.tab.active{background:#d6336c;border-color:#ff5c8a;color:#fff}',
     '.tab.add{padding:5px 10px}',
+    '.tab.drop-target{background:#ff5c8a;color:#fff;border-color:#fff;transform:scale(1.08)}',
     '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:2px}',
     '.phrase{border:2px solid #ff5c8a;border-radius:12px;cursor:grab;padding:10px 6px;font-weight:700;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.45);',
     'word-break:break-word;line-height:1.35;font-family:inherit}',
@@ -588,6 +589,7 @@
       btn.textContent = phrase;
       btn.dataset.phrase = phrase;
       btn.dataset.color = colorKey;
+      btn.dataset.index = String(index);
       btn.style.background = theme.bg;
       btn.style.borderColor = theme.border;
       btn.style.color = theme.text;
@@ -704,6 +706,34 @@
         renderTabs();
         renderButtons();
         setStatus('「' + tab.name + '」に切り替えたよ');
+      });
+      btn.addEventListener('dragover', function (e) {
+        if (!draggedBtn || i === state.activeTab) return;
+        e.preventDefault();
+        btn.classList.add('drop-target');
+      });
+      btn.addEventListener('dragleave', function () { btn.classList.remove('drop-target'); });
+      btn.addEventListener('drop', function (e) {
+        e.preventDefault();
+        btn.classList.remove('drop-target');
+        if (!draggedBtn || i === state.activeTab) return;
+        var fromIndex = parseInt(draggedBtn.dataset.index, 10);
+        var phrase = currentTab().phrases[fromIndex];
+        var color = currentTab().colors[fromIndex] || 'pink';
+        if (typeof phrase !== 'string') return;
+        currentTab().phrases.splice(fromIndex, 1);
+        currentTab().colors.splice(fromIndex, 1);
+        if (!currentTab().phrases.length) {
+          currentTab().phrases = ['おはよう'];
+          currentTab().colors = ['pink'];
+        }
+        state.tabs[i].phrases.push(phrase);
+        state.tabs[i].colors.push(color);
+        draggedBtn = null;
+        suppressClickUntil = Date.now() + 350;
+        save();
+        renderButtons();
+        setStatus('「' + phrase + '」を「' + tab.name + '」タブに移したよ');
       });
       tabbar.appendChild(btn);
     });
