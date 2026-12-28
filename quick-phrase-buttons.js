@@ -98,9 +98,7 @@
       if (it.tab && state.tabNames.indexOf(it.tab) === -1) state.tabNames.push(it.tab);
     });
     if (saved && typeof saved.activeView === 'string') state.activeView = saved.activeView;
-    if (state.activeView !== 'メイン' && state.tabNames.indexOf(state.activeView) === -1) {
-      state.activeView = 'メイン';
-    }
+    state.activeView = 'メイン'; // タブは使わない。全部メインに出す
     if (saved && saved.fontSize >= 10 && saved.fontSize <= 28) state.fontSize = saved.fontSize;
     if (saved && typeof saved.sendEnter === 'boolean') state.sendEnter = saved.sendEnter;
     if (saved && typeof saved.locked === 'boolean') state.locked = saved.locked;
@@ -370,7 +368,6 @@
   topbar.appendChild(settingsBtn);
   topbar.appendChild(colorBtn);
   topbar.appendChild(lockBtn);
-  topbar.appendChild(tabEditBtn);
   topbar.appendChild(collapseBtn);
   topbar.appendChild(spacer);
   topbar.appendChild(moveHandle);
@@ -378,8 +375,7 @@
 
   // タブ（メインには全部出る。タブはその小分け）
   var tabbar = document.createElement('div');
-  tabbar.className = 'tabbar';
-  panel.appendChild(tabbar);
+  tabbar.className = 'tabbar'; // タブバーは表示しない
 
   // 使うときはボタンだけ
   var grid = document.createElement('div');
