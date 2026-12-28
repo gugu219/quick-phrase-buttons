@@ -163,6 +163,34 @@
   });
   render(); save();
   setStatus(state.code ? 'ボタンを押すとパソコンに送れるよ' : '連携コードを入れてね');
+  if (location.hash.indexOf('#gz=') === 0 && window.DecompressionStream) {
+    try {
+      var b64gz = location.hash.slice(4).replace(/-/g, '+').replace(/_/g, '/');
+      while (b64gz.length % 4) b64gz += '=';
+      var bin = atob(b64gz);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var stream = new Blob([bytes]).stream()
+        .pipeThrough(new DecompressionStream('gzip'));
+      new Response(stream).text().then(function (text) {
+        var imported = JSON.parse(text);
+        if (Array.isArray(imported.items) && imported.items.length) {
+          state.items = imported.items.filter(function (it) {
+            return it && typeof it.text === 'string' && it.text.trim();
+          }).map(function (it) {
+            return { text:it.text, color:THEMES[it.color] ? it.color : 'pink' };
+          });
+        }
+        if (typeof imported.code === 'string') {
+          state.code = imported.code;
+          codeInput.value = state.code;
+        }
+        save(); render();
+        history.replaceState(null, '', location.pathname + location.search);
+        setStatus('読み込んだよ（' + state.items.length + '個）');
+      }).catch(function () { setStatus('読み込めなかったよ'); });
+    } catch (e) { setStatus('読み込めなかったよ'); }
+  }
 })();
 </script>
 </body>
