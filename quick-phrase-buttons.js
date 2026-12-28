@@ -101,7 +101,7 @@
     });
     if (saved && typeof saved.activeView === 'string') state.activeView = saved.activeView;
     state.activeView = 'メイン'; // タブは使わない。全部メインに出す
-    if (saved && saved.fontSize >= 10 && saved.fontSize <= 28) state.fontSize = saved.fontSize;
+    if (saved && saved.fontSize >= 8 && saved.fontSize <= 28) state.fontSize = saved.fontSize;
     if (saved && typeof saved.sendEnter === 'boolean') state.sendEnter = saved.sendEnter;
     if (saved && typeof saved.locked === 'boolean') state.locked = saved.locked;
     if (saved && typeof saved.collapsed === 'boolean') state.collapsed = saved.collapsed;
@@ -485,12 +485,12 @@
   fontLabel.appendChild(document.createTextNode('文字サイズ'));
   var fontInput = document.createElement('input');
   fontInput.type = 'number';
-  fontInput.min = '10';
+  fontInput.min = '8';
   fontInput.max = '28';
   fontInput.value = String(state.fontSize);
   fontInput.addEventListener('change', function () {
     var v = parseInt(fontInput.value, 10);
-    if (v >= 10 && v <= 28) {
+    if (v >= 8 && v <= 28) {
       state.fontSize = v;
       save();
       renderButtons();
@@ -750,12 +750,13 @@
     var width = state.panelWidth || Math.round(Math.max(210, Math.min(360, state.fontSize * 19)));
     panel.style.width = width + 'px';
     grid.style.maxHeight = state.panelHeight ? Math.max(80, state.panelHeight - 96) + 'px' : '52vh';
-    grid.style.gridTemplateColumns = 'repeat(auto-fill,minmax(' + Math.max(80, Math.round(state.fontSize * 7.5)) + 'px,1fr))';
-    grid.style.gap = Math.max(4, Math.round(state.fontSize * 0.45)) + 'px';
-    var padY = Math.max(4, Math.round(state.fontSize * 0.5));
+    grid.style.gridTemplateColumns = 'repeat(auto-fill,minmax(' + Math.max(58, Math.round(state.fontSize * 6.2)) + 'px,1fr))';
+    grid.style.gap = Math.max(3, Math.round(state.fontSize * 0.3)) + 'px';
+    var padY = Math.max(2, Math.round(state.fontSize * 0.32));
     Array.prototype.forEach.call(grid.children, function (btn) {
       btn.style.fontSize = state.fontSize + 'px';
-      btn.style.padding = padY + 'px 4px';
+      btn.style.padding = padY + 'px 3px';
+      btn.style.lineHeight = '1.2';
     });
     var rect = host.getBoundingClientRect();
     if (rect.right > window.innerWidth) {
