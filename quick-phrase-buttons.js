@@ -15,6 +15,8 @@
     locked: false,
     color: 'pink',
     colors: [],
+    tabs: null,
+    activeTab: 0,
     panelWidth: null,
     panelHeight: null,
     opacity: 0.88,
@@ -22,13 +24,21 @@
   };
 
   var THEMES = {
-    pink:      { label: 'ピンク', bg: '#d6336c', border: '#ff5c8a', text: '#ffffff', panel: '#fff0f6', accent: '#a0506e' },
-    purple:    { label: '紫',     bg: '#e3d7ff', border: '#b79ced', text: '#402a63', panel: '#f3efff', accent: '#6d4fa1' },
-    blue:      { label: '青',     bg: '#cfe4ff', border: '#8fb8f5', text: '#24406b', panel: '#eef5ff', accent: '#3d639f' },
-    lightblue: { label: '水色',   bg: '#cff3ff', border: '#7fd4ef', text: '#1f4d5f', panel: '#ecfbff', accent: '#2b7d99' },
-    green:     { label: '緑',     bg: '#d3f2d8', border: '#8fd19b', text: '#244d2e', panel: '#effaf1', accent: '#3f7d4c' },
-    red:       { label: '赤',     bg: '#ffd2d2', border: '#f29a9a', text: '#662626', panel: '#fff1f1', accent: '#a84a4a' },
-    yellow:    { label: '黄色',   bg: '#fff0b8', border: '#e8cf6f', text: '#5f4d14', panel: '#fffbe8', accent: '#8a741f' }
+    pink:      { label: 'ピンク', bg: '#d6336c', border: '#ff5c8a', text: '#ffffff' },
+    red:       { label: '赤',     bg: '#b91c1c', border: '#ef4444', text: '#ffffff' },
+    orange:    { label: '橙',     bg: '#ea580c', border: '#fb923c', text: '#ffffff' },
+    yellow:    { label: '黄色',   bg: '#ca8a04', border: '#facc15', text: '#ffffff' },
+    lime:      { label: '黄緑',   bg: '#65a30d', border: '#a3e635', text: '#ffffff' },
+    green:     { label: '緑',     bg: '#15803d', border: '#4ade80', text: '#ffffff' },
+    teal:      { label: '青緑',   bg: '#0f766e', border: '#2dd4bf', text: '#ffffff' },
+    lightblue: { label: '水色',   bg: '#0891b2', border: '#22d3ee', text: '#ffffff' },
+    blue:      { label: '青',     bg: '#1d4ed8', border: '#60a5fa', text: '#ffffff' },
+    indigo:    { label: '紺',     bg: '#4338ca', border: '#818cf8', text: '#ffffff' },
+    purple:    { label: '紫',     bg: '#7e22ce', border: '#c084fc', text: '#ffffff' },
+    magenta:   { label: '紫ピンク', bg: '#c026d3', border: '#e879f9', text: '#ffffff' },
+    brown:     { label: '茶色',   bg: '#92400e', border: '#d97706', text: '#ffffff' },
+    gray:      { label: '灰色',   bg: '#374151', border: '#9ca3af', text: '#ffffff' },
+    black:     { label: '黒',     bg: '#111827', border: '#6b7280', text: '#ffffff' }
   };
 
   try {
@@ -43,6 +53,8 @@
     if (saved && Array.isArray(saved.colors)) {
       state.colors = saved.colors.map(function (c) { return THEMES[c] ? c : 'pink'; });
     }
+    if (saved && Array.isArray(saved.tabs) && saved.tabs.length) state.tabs = saved.tabs;
+    if (saved && typeof saved.activeTab === 'number') state.activeTab = saved.activeTab;
     if (saved && saved.panelWidth >= 200 && saved.panelWidth <= 720) state.panelWidth = saved.panelWidth;
     if (saved && saved.panelHeight >= 160 && saved.panelHeight <= 1200) state.panelHeight = saved.panelHeight;
     if (saved && saved.opacity >= 0.5 && saved.opacity <= 1) state.opacity = saved.opacity;
@@ -53,6 +65,23 @@
   state.colors = state.phrases.map(function (_, i) {
     return THEMES[state.colors[i]] ? state.colors[i] : state.color;
   });
+
+  // タブを用意する（今までのボタンは最初のタブに入る）
+  if (!state.tabs) {
+    state.tabs = [{ name: 'メイン', phrases: state.phrases, colors: state.colors }];
+  }
+  state.tabs = state.tabs.filter(function (t) { return t && Array.isArray(t.phrases); }).map(function (t) {
+    var phrases = t.phrases.filter(function (x) { return typeof x === 'string' && x.trim(); });
+    if (!phrases.length) phrases = ['おはよう'];
+    var colors = phrases.map(function (_, i) {
+      return (t.colors && THEMES[t.colors[i]]) ? t.colors[i] : 'pink';
+    });
+    return { name: (typeof t.name === 'string' && t.name.trim()) ? t.name : 'タブ', phrases: phrases, colors: colors };
+  });
+  if (!state.tabs.length) state.tabs = [{ name: 'メイン', phrases: state.phrases, colors: state.colors }];
+  if (state.activeTab < 0 || state.activeTab >= state.tabs.length) state.activeTab = 0;
+
+  function currentTab() { return state.tabs[state.activeTab]; }
 
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* 保存できない環境ではそのまま使う */ }
@@ -229,6 +258,11 @@
     '.move{border:none;background:#d6336c;color:#fff;border-radius:12px;width:52px;height:38px;',
     'cursor:move;font-size:24px;line-height:1;padding:0;flex:none;touch-action:none}',
     '.move.locked{opacity:.4;cursor:default}',
+    '.tabbar{display:flex;gap:6px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}',
+    '.tab{border:1px solid #6d2145;background:#2a0e1e;color:#f0a0c3;border-radius:999px;',
+    'padding:5px 14px;cursor:pointer;font-size:13px;font-weight:700;white-space:nowrap;flex:none}',
+    '.tab.active{background:#d6336c;border-color:#ff5c8a;color:#fff}',
+    '.tab.add{padding:5px 10px}',
     '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:2px}',
     '.phrase{border:2px solid #ff5c8a;border-radius:12px;cursor:grab;padding:10px 6px;font-weight:700;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.45);',
     'word-break:break-word;line-height:1.35;font-family:inherit}',
@@ -298,6 +332,11 @@
   topbar.appendChild(spacer);
   topbar.appendChild(moveHandle);
   panel.appendChild(topbar);
+
+  // タブ（押すとその種類のボタンに切り替わる）
+  var tabbar = document.createElement('div');
+  tabbar.className = 'tabbar';
+  panel.appendChild(tabbar);
 
   // 使うときはボタンだけ
   var grid = document.createElement('div');
@@ -383,6 +422,32 @@
   });
   opacityLabel.appendChild(opacityInput);
   controls.appendChild(opacityLabel);
+
+  var renameTabBtn = document.createElement('button');
+  renameTabBtn.className = 'btn';
+  renameTabBtn.textContent = 'タブ名変更';
+  controls.appendChild(renameTabBtn);
+
+  var deleteTabBtn = document.createElement('button');
+  deleteTabBtn.className = 'btn';
+  deleteTabBtn.textContent = 'タブ削除';
+  controls.appendChild(deleteTabBtn);
+
+  var exportBtn = document.createElement('button');
+  exportBtn.className = 'btn';
+  exportBtn.textContent = 'バックアップ保存';
+  controls.appendChild(exportBtn);
+
+  var importBtn = document.createElement('button');
+  importBtn.className = 'btn';
+  importBtn.textContent = 'バックアップ読込';
+  controls.appendChild(importBtn);
+
+  var importInput = document.createElement('input');
+  importInput.type = 'file';
+  importInput.accept = '.json,application/json';
+  importInput.style.display = 'none';
+  controls.appendChild(importInput);
   settings.appendChild(controls);
 
   var editArea = document.createElement('div');
@@ -432,7 +497,7 @@
   });
 
   editBtn.addEventListener('click', function () {
-    editBox.value = state.phrases.join('\n');
+    editBox.value = currentTab().phrases.join('\n');
     editArea.style.display = 'block';
     editBox.focus();
   });
@@ -441,8 +506,8 @@
     var lines = editBox.value.split(/\r?\n/).map(function (s) { return s.trim(); })
       .filter(function (s) { return s; });
     if (!lines.length) { setStatus('文字を1つ以上入れてね'); return; }
-    state.colors = lines.map(function (_, i) { return state.colors[i] || 'pink'; });
-    state.phrases = lines;
+    currentTab().colors = lines.map(function (_, i) { return currentTab().colors[i] || 'pink'; });
+    currentTab().phrases = lines;
     save();
     renderButtons();
     editArea.style.display = 'none';
@@ -507,16 +572,16 @@
       orderedColors.push(btn.dataset.color || 'pink');
     });
     if (orderedPhrases.length) {
-      state.phrases = orderedPhrases;
-      state.colors = orderedColors;
+      currentTab().phrases = orderedPhrases;
+      currentTab().colors = orderedColors;
       save();
     }
   }
 
   function renderButtons() {
     grid.textContent = '';
-    state.phrases.forEach(function (phrase, index) {
-      var colorKey = THEMES[state.colors[index]] ? state.colors[index] : 'pink';
+    currentTab().phrases.forEach(function (phrase, index) {
+      var colorKey = THEMES[currentTab().colors[index]] ? currentTab().colors[index] : 'pink';
       var theme = THEMES[colorKey];
       var btn = document.createElement('button');
       btn.className = 'phrase';
@@ -533,7 +598,7 @@
       btn.addEventListener('click', function () {
         if (Date.now() < suppressClickUntil) return;
         if (colorMode) {
-          state.colors[index] = selectedColor;
+          currentTab().colors[index] = selectedColor;
           save();
           renderButtons();
           setStatus('「' + phrase + '」を' + THEMES[selectedColor].label + 'にしたよ');
@@ -626,6 +691,110 @@
     resizeStart = null;
   });
 
+
+  function renderTabs() {
+    tabbar.textContent = '';
+    state.tabs.forEach(function (tab, i) {
+      var btn = document.createElement('button');
+      btn.className = 'tab' + (i === state.activeTab ? ' active' : '');
+      btn.textContent = tab.name;
+      btn.addEventListener('click', function () {
+        state.activeTab = i;
+        save();
+        renderTabs();
+        renderButtons();
+        setStatus('「' + tab.name + '」に切り替えたよ');
+      });
+      tabbar.appendChild(btn);
+    });
+    var addBtn = document.createElement('button');
+    addBtn.className = 'tab add';
+    addBtn.textContent = '＋';
+    addBtn.title = 'タブを追加';
+    addBtn.addEventListener('click', function () {
+      var name = window.prompt('タブの名前を入れてね（例：挨拶）');
+      if (!name || !name.trim()) return;
+      state.tabs.push({ name: name.trim(), phrases: ['おはよう'], colors: ['pink'] });
+      state.activeTab = state.tabs.length - 1;
+      save();
+      renderTabs();
+      renderButtons();
+      setStatus('「' + name.trim() + '」タブを作ったよ。⚙の文字を編集でボタンを入れてね');
+    });
+    tabbar.appendChild(addBtn);
+  }
+
+  renameTabBtn.addEventListener('click', function () {
+    var name = window.prompt('タブの名前', currentTab().name);
+    if (!name || !name.trim()) return;
+    currentTab().name = name.trim();
+    save();
+    renderTabs();
+    setStatus('タブ名を「' + name.trim() + '」にしたよ');
+  });
+
+  deleteTabBtn.addEventListener('click', function () {
+    if (state.tabs.length <= 1) { setStatus('タブは1つ以上必要だよ'); return; }
+    if (!window.confirm('「' + currentTab().name + '」タブと中のボタンを消す？')) return;
+    state.tabs.splice(state.activeTab, 1);
+    state.activeTab = 0;
+    save();
+    renderTabs();
+    renderButtons();
+    setStatus('タブを消したよ');
+  });
+
+  exportBtn.addEventListener('click', function () {
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'quick-phrase-backup.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    setStatus('バックアップを保存したよ');
+  });
+
+  importBtn.addEventListener('click', function () { importInput.click(); });
+  importInput.addEventListener('change', function () {
+    var file = importInput.files && importInput.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(String(reader.result));
+        if (!data || !Array.isArray(data.tabs) || !data.tabs.length) throw new Error('bad');
+        state.tabs = data.tabs.filter(function (t) { return t && Array.isArray(t.phrases); }).map(function (t) {
+          var phrases = t.phrases.filter(function (x) { return typeof x === 'string' && x.trim(); });
+          if (!phrases.length) phrases = ['おはよう'];
+          return {
+            name: (typeof t.name === 'string' && t.name.trim()) ? t.name : 'タブ',
+            phrases: phrases,
+            colors: phrases.map(function (_, i) { return (t.colors && THEMES[t.colors[i]]) ? t.colors[i] : 'pink'; })
+          };
+        });
+        if (!state.tabs.length) throw new Error('bad');
+        state.activeTab = 0;
+        if (data.fontSize >= 10 && data.fontSize <= 28) state.fontSize = data.fontSize;
+        if (typeof data.sendEnter === 'boolean') state.sendEnter = data.sendEnter;
+        if (data.opacity >= 0.5 && data.opacity <= 1) state.opacity = data.opacity;
+        fontInput.value = String(state.fontSize);
+        sendCheck.checked = state.sendEnter;
+        opacityInput.value = String(Math.round(state.opacity * 100));
+        save();
+        renderTabs();
+        renderButtons();
+        setStatus('バックアップを読み込んだよ');
+      } catch (e) {
+        setStatus('このファイルは読み込めなかったよ');
+      }
+      importInput.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  renderTabs();
   renderButtons();
   setStatus('チャット欄をクリックしてから押してね');
 })();
