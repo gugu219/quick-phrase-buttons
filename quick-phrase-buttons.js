@@ -21,6 +21,7 @@
     fontSize: 14,
     sendEnter: false,
     locked: false,
+    collapsed: false,
     panelWidth: null,
     panelHeight: null,
     opacity: 0.88,
@@ -103,6 +104,7 @@
     if (saved && saved.fontSize >= 10 && saved.fontSize <= 28) state.fontSize = saved.fontSize;
     if (saved && typeof saved.sendEnter === 'boolean') state.sendEnter = saved.sendEnter;
     if (saved && typeof saved.locked === 'boolean') state.locked = saved.locked;
+    if (saved && typeof saved.collapsed === 'boolean') state.collapsed = saved.collapsed;
     if (saved && saved.panelWidth >= 200 && saved.panelWidth <= 720) state.panelWidth = saved.panelWidth;
     if (saved && saved.panelHeight >= 160 && saved.panelHeight <= 1200) state.panelHeight = saved.panelHeight;
     if (saved && saved.opacity >= 0.5 && saved.opacity <= 1) state.opacity = saved.opacity;
@@ -352,6 +354,10 @@
   tabEditBtn.textContent = '📑';
   tabEditBtn.title = 'タブの追加・編集';
 
+  var collapseBtn = document.createElement('button');
+  collapseBtn.className = 'icon';
+  collapseBtn.title = 'ボタンをまとめる／開く';
+
   var spacer = document.createElement('div');
   spacer.className = 'spacer';
 
@@ -365,6 +371,7 @@
   topbar.appendChild(colorBtn);
   topbar.appendChild(lockBtn);
   topbar.appendChild(tabEditBtn);
+  topbar.appendChild(collapseBtn);
   topbar.appendChild(spacer);
   topbar.appendChild(moveHandle);
   panel.appendChild(topbar);
@@ -516,6 +523,26 @@
   panel.appendChild(resizeHandle);
 
   function setStatus(text) { status.textContent = text; }
+
+  function applyCollapsed() {
+    collapseBtn.textContent = state.collapsed ? '▶' : '▼';
+    collapseBtn.classList.toggle('active', state.collapsed);
+    tabbar.style.display = state.collapsed ? 'none' : '';
+    grid.style.display = state.collapsed ? 'none' : '';
+    status.style.display = state.collapsed ? 'none' : '';
+    resizeHandle.style.display = state.collapsed ? 'none' : '';
+    if (state.collapsed) {
+      palette.style.display = 'none';
+      tabEdit.style.display = 'none';
+      settings.style.display = 'none';
+    }
+  }
+  collapseBtn.addEventListener('click', function () {
+    state.collapsed = !state.collapsed;
+    save();
+    applyCollapsed();
+    if (!state.collapsed) setStatus('開いたよ');
+  });
 
   function viewItems() {
     var entries = [];
@@ -972,5 +999,6 @@
 
   renderTabs();
   renderButtons();
+  applyCollapsed();
   setStatus('チャット欄をクリックしてから押してね');
 })();
