@@ -15,11 +15,13 @@
     locked: false,
     color: 'pink',
     colors: [],
+    panelWidth: null,
+    opacity: 0.88,
     pos: null
   };
 
   var THEMES = {
-    pink:      { label: 'ピンク', bg: '#ffd6e8', border: '#f0a0c3', text: '#5a2841', panel: '#fff0f6', accent: '#a0506e' },
+    pink:      { label: 'ピンク', bg: '#d6336c', border: '#ff5c8a', text: '#ffffff', panel: '#fff0f6', accent: '#a0506e' },
     purple:    { label: '紫',     bg: '#e3d7ff', border: '#b79ced', text: '#402a63', panel: '#f3efff', accent: '#6d4fa1' },
     blue:      { label: '青',     bg: '#cfe4ff', border: '#8fb8f5', text: '#24406b', panel: '#eef5ff', accent: '#3d639f' },
     lightblue: { label: '水色',   bg: '#cff3ff', border: '#7fd4ef', text: '#1f4d5f', panel: '#ecfbff', accent: '#2b7d99' },
@@ -40,6 +42,8 @@
     if (saved && Array.isArray(saved.colors)) {
       state.colors = saved.colors.map(function (c) { return THEMES[c] ? c : 'pink'; });
     }
+    if (saved && saved.panelWidth >= 200 && saved.panelWidth <= 540) state.panelWidth = saved.panelWidth;
+    if (saved && saved.opacity >= 0.5 && saved.opacity <= 1) state.opacity = saved.opacity;
     if (saved && saved.pos && typeof saved.pos.x === 'number' && typeof saved.pos.y === 'number') state.pos = saved.pos;
   } catch (e) { /* 保存データが読めない場合は初期値を使う */ }
 
@@ -212,38 +216,41 @@
   var style = document.createElement('style');
   style.textContent = [
     ':host{all:initial}',
-    '.panel{width:300px;max-width:92vw;background:#fff7fa;border:2px solid #f0c3d8;border-radius:16px;',
-    'box-shadow:0 8px 28px rgba(160,80,110,.28);font-family:"Yu Gothic UI","Hiragino Sans",sans-serif;',
-    'color:#5a2841;padding:8px;box-sizing:border-box}',
+    '.panel{position:relative;width:300px;max-width:92vw;background:rgba(24,8,18,.88);border:2px solid #ff5c8a;border-radius:16px;',
+    'box-shadow:0 8px 28px rgba(0,0,0,.55);backdrop-filter:blur(3px);font-family:"Yu Gothic UI","Hiragino Sans",sans-serif;font-weight:700;',
+    'color:#ffe4ef;padding:8px;box-sizing:border-box}',
     '.topbar{display:flex;align-items:center;gap:6px;padding:0 0 8px;user-select:none}',
-    '.icon{border:none;background:#fff;color:#a0506e;border-radius:999px;width:30px;height:30px;',
+    '.icon{border:none;background:#3a1226;color:#ffb7d5;border-radius:999px;width:30px;height:30px;',
     'cursor:pointer;font-size:15px;line-height:1;padding:0;flex:none}',
-    '.icon.active{background:#ffd6e8}',
+    '.icon.active{background:#d6336c;color:#fff}',
     '.spacer{flex:1}',
-    '.move{border:none;background:#ffd6e8;color:#a0506e;border-radius:12px;width:52px;height:38px;',
+    '.move{border:none;background:#d6336c;color:#fff;border-radius:12px;width:52px;height:38px;',
     'cursor:move;font-size:24px;line-height:1;padding:0;flex:none;touch-action:none}',
     '.move.locked{opacity:.4;cursor:default}',
     '.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:52vh;overflow:auto;padding:2px}',
-    '.phrase{border:1px solid #f0a0c3;border-radius:12px;cursor:grab;padding:10px 6px;',
+    '.phrase{border:2px solid #ff5c8a;border-radius:12px;cursor:grab;padding:10px 6px;font-weight:700;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.45);',
     'word-break:break-word;line-height:1.35;font-family:inherit}',
     '.phrase:active{cursor:grabbing}',
     '.phrase.dragging{opacity:.45}',
-    '.palette{display:none;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 2px 2px;font-size:12px}',
+    '.palette{display:none;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 2px 2px;font-size:12px;color:#ffd6e8}',
     '.swatch{width:28px;height:28px;border-radius:999px;border:2px solid #fff;cursor:pointer;padding:0;',
     'box-shadow:0 0 0 1px rgba(0,0,0,.18)}',
-    '.swatch.selected{box-shadow:0 0 0 3px #a0506e}',
-    '.settings{display:none;padding-top:8px;border-top:1px solid #f5d3e2;margin-top:8px}',
+    '.swatch.selected{box-shadow:0 0 0 3px #ff5c8a}',
+    '.settings{display:none;padding-top:8px;border-top:1px solid #6d2145;margin-top:8px;color:#ffd6e8}',
     '.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px}',
     '.controls label{display:flex;align-items:center;gap:4px;cursor:pointer}',
-    '.controls input[type=number]{width:52px;padding:3px;border:1px solid #f0a0c3;border-radius:8px}',
-    '.btn{background:#fff;border:1px solid #f0a0c3;border-radius:999px;color:#5a2841;',
+    '.controls input[type=number]{width:52px;padding:3px;border:1px solid #ff5c8a;border-radius:8px;background:#2a0e1e;color:#fff;font-weight:700}',
+    '.btn{background:#3a1226;border:1px solid #ff5c8a;border-radius:999px;color:#ffd6e8;font-weight:700;',
     'padding:5px 12px;cursor:pointer;font-size:12px}',
-    '.btn.primary{background:#ffb7d5;font-weight:700}',
-    '.status{font-size:11px;color:#96657c;min-height:15px;padding-top:6px;word-break:break-word}',
+    '.btn.primary{background:#d6336c;color:#fff;font-weight:700}',
+    '.status{font-size:11px;color:#f0a0c3;min-height:15px;padding-top:6px;word-break:break-word}',
     '.edit{display:none;padding-top:8px}',
-    '.edit textarea{width:100%;height:150px;box-sizing:border-box;border:1px solid #f0a0c3;',
-    'border-radius:10px;padding:8px;font-family:inherit;font-size:13px;resize:vertical}',
-    '.edit .row{display:flex;gap:8px;justify-content:flex-end;padding-top:8px}'
+    '.edit textarea{width:100%;height:150px;box-sizing:border-box;border:1px solid #ff5c8a;background:#2a0e1e;color:#fff;',
+    'border-radius:10px;padding:8px;font-family:inherit;font-size:13px;font-weight:700;resize:vertical}',
+    '.edit .row{display:flex;gap:8px;justify-content:flex-end;padding-top:8px}',
+    '.resize{position:absolute;right:2px;bottom:2px;width:34px;height:34px;border:none;background:transparent;',
+    'color:#ff8fb3;font-size:22px;line-height:1;cursor:nwse-resize;padding:0;touch-action:none}',
+    '.resize.locked{opacity:.35;cursor:default}'
   ].join('');
   shadow.appendChild(style);
 
@@ -359,6 +366,21 @@
   editBtn.className = 'btn';
   editBtn.textContent = '文字を編集';
   controls.appendChild(editBtn);
+
+  var opacityLabel = document.createElement('label');
+  opacityLabel.appendChild(document.createTextNode('背景の濃さ'));
+  var opacityInput = document.createElement('input');
+  opacityInput.type = 'range';
+  opacityInput.min = '50';
+  opacityInput.max = '100';
+  opacityInput.value = String(Math.round(state.opacity * 100));
+  opacityInput.addEventListener('input', function () {
+    state.opacity = parseInt(opacityInput.value, 10) / 100;
+    applyOpacity();
+    save();
+  });
+  opacityLabel.appendChild(opacityInput);
+  controls.appendChild(opacityLabel);
   settings.appendChild(controls);
 
   var editArea = document.createElement('div');
@@ -383,6 +405,12 @@
   var status = document.createElement('div');
   status.className = 'status';
   panel.appendChild(status);
+
+  var resizeHandle = document.createElement('button');
+  resizeHandle.className = 'resize';
+  resizeHandle.textContent = '⤡';
+  resizeHandle.title = '掴んでサイズ変更';
+  panel.appendChild(resizeHandle);
 
   function setStatus(text) { status.textContent = text; }
 
@@ -425,8 +453,12 @@
     });
   }
 
+  function applyOpacity() {
+    panel.style.background = 'rgba(24,8,18,' + state.opacity + ')';
+  }
+
   function applySize() {
-    var width = Math.round(Math.max(210, Math.min(360, state.fontSize * 19)));
+    var width = state.panelWidth || Math.round(Math.max(210, Math.min(360, state.fontSize * 19)));
     panel.style.width = width + 'px';
     grid.style.gap = Math.max(4, Math.round(state.fontSize * 0.45)) + 'px';
     var padY = Math.max(4, Math.round(state.fontSize * 0.5));
@@ -446,6 +478,7 @@
     lockBtn.title = state.locked ? 'ロック中（押すと解除）' : '位置をロックする';
     lockBtn.classList.toggle('active', state.locked);
     moveHandle.classList.toggle('locked', state.locked);
+    resizeHandle.classList.toggle('locked', state.locked);
     Array.prototype.forEach.call(grid.children, function (btn) {
       btn.draggable = !state.locked && !colorMode;
       btn.style.cursor = state.locked ? 'pointer' : 'grab';
@@ -537,6 +570,7 @@
     applySize();
     applyLock();
     applyPaletteSelection();
+    applyOpacity();
   }
 
   grid.addEventListener('dragover', function (e) {
@@ -566,6 +600,27 @@
   moveHandle.addEventListener('pointerup', function () {
     if (moveOffset) save();
     moveOffset = null;
+  });
+
+  // 右下の⤡を掴んでUIサイズ変更（文字も一緒に変わる）
+  var resizeStart = null;
+  resizeHandle.addEventListener('pointerdown', function (e) {
+    if (state.locked) return;
+    resizeStart = { x: e.clientX, width: panel.getBoundingClientRect().width };
+    resizeHandle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  resizeHandle.addEventListener('pointermove', function (e) {
+    if (!resizeStart) return;
+    var width = Math.max(200, Math.min(540, Math.round(resizeStart.width + (e.clientX - resizeStart.x))));
+    state.panelWidth = width;
+    state.fontSize = Math.max(10, Math.min(28, Math.round(width / 19)));
+    fontInput.value = String(state.fontSize);
+    applySize();
+  });
+  resizeHandle.addEventListener('pointerup', function () {
+    if (resizeStart) save();
+    resizeStart = null;
   });
 
   renderButtons();
