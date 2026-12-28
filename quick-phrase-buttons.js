@@ -245,11 +245,46 @@
       setTimeout(function () {
         ['keydown', 'keypress', 'keyup'].forEach(function (type) {
           target.dispatchEvent(new KeyboardEvent(type, {
-            key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-            bubbles: true, cancelable: true
+            key: 'Enter', code: 'Enter', keyCode: 13, which: 13, charCode: 13,
+            bubbles: true, cancelable: true, composed: true
           }));
         });
-        setStatus('送信したよ: ' + phrase);
+        // Enterで送れないサイト向け：少し待って、まだ文字が残っていたら送信ボタンを押す
+        setTimeout(function () {
+          var remaining = ('value' in target) ? target.value : target.textContent;
+          if (remaining && remaining.indexOf(phrase) === -1) {
+            setStatus('送信したよ: ' + phrase);
+            return;
+          }
+          var candidates = Array.prototype.slice.call(
+            document.querySelectorAll('button, [role="button"], input[type="submit"]')
+          ).filter(function (el) {
+            var label = (el.textContent || '') + ' ' + (el.getAttribute('aria-label') || '') +
+              ' ' + (el.title || '') + ' ' + (el.value || '');
+            if (!/(送信|送る|投稿|send|post|submit)/i.test(label)) return false;
+            var r = el.getBoundingClientRect();
+            var style = window.getComputedStyle(el);
+            return r.width > 0 && r.height > 0 && style.display !== 'none' &&
+              style.visibility !== 'hidden' && !el.disabled;
+          });
+          if (candidates.length) {
+            var tr = target.getBoundingClientRect();
+            candidates.sort(function (a, b) {
+              var ar = a.getBoundingClientRect();
+              var br = b.getBoundingClientRect();
+              var ad = Math.abs(ar.top - tr.top) + Math.abs(ar.left - tr.right);
+              var bd = Math.abs(br.top - tr.top) + Math.abs(br.left - tr.right);
+              return ad - bd;
+            });
+            candidates[0].click();
+            setStatus('送信ボタンを押したよ: ' + phrase);
+          } else if (target.form && target.form.requestSubmit) {
+            target.form.requestSubmit();
+            setStatus('送信したよ: ' + phrase);
+          } else {
+            setStatus('Enterは送ったけど、送信できなかったみたい');
+          }
+        }, 120);
       }, 60);
     } else {
       setStatus('入れたよ: ' + phrase);
