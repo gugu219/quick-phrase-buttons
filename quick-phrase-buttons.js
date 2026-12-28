@@ -25,7 +25,9 @@
     panelWidth: null,
     panelHeight: null,
     opacity: 0.88,
-    pos: null
+    pos: null,
+    remoteCode: '',
+    remoteOn: false
   };
 
   var THEMES = {
@@ -103,6 +105,8 @@
     if (saved && typeof saved.sendEnter === 'boolean') state.sendEnter = saved.sendEnter;
     if (saved && typeof saved.locked === 'boolean') state.locked = saved.locked;
     if (saved && typeof saved.collapsed === 'boolean') state.collapsed = saved.collapsed;
+    if (saved && typeof saved.remoteCode === 'string') state.remoteCode = saved.remoteCode;
+    if (saved && typeof saved.remoteOn === 'boolean') state.remoteOn = saved.remoteOn;
     if (saved && saved.panelWidth >= 200 && saved.panelWidth <= 720) state.panelWidth = saved.panelWidth;
     if (saved && saved.panelHeight >= 160 && saved.panelHeight <= 1200) state.panelHeight = saved.panelHeight;
     if (saved && saved.opacity >= 0.5 && saved.opacity <= 1) state.opacity = saved.opacity;
@@ -522,6 +526,72 @@
   importInput.accept = '.json,application/json';
   importInput.style.display = 'none';
   controls.appendChild(importInput);
+
+  var remoteLabel = document.createElement('label');
+  var remoteCheck = document.createElement('input');
+  remoteCheck.type = 'checkbox';
+  remoteCheck.checked = state.remoteOn;
+  remoteLabel.appendChild(remoteCheck);
+  remoteLabel.appendChild(document.createTextNode('スマホから受ける'));
+  controls.appendChild(remoteLabel);
+
+  var remoteCodeInput = document.createElement('input');
+  remoteCodeInput.type = 'text';
+  remoteCodeInput.placeholder = 'スマホ連携コード';
+  remoteCodeInput.value = state.remoteCode;
+  remoteCodeInput.style.width = '130px';
+  controls.appendChild(remoteCodeInput);
+
+  var remoteSource = null;
+  function makeRemoteCode() {
+    var chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+    var code = '';
+    for (var i = 0; i < 16; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+  }
+  function disconnectRemote() {
+    if (remoteSource) { remoteSource.close(); remoteSource = null; }
+  }
+  function connectRemote() {
+    disconnectRemote();
+    if (!state.remoteOn) return;
+    if (!state.remoteCode) {
+      state.remoteCode = makeRemoteCode();
+      remoteCodeInput.value = state.remoteCode;
+      save();
+    }
+    try {
+      remoteSource = new EventSource('https://ntfy.sh/qpb-' + state.remoteCode + '/sse');
+      remoteSource.onmessage = function (event) {
+        try {
+          var data = JSON.parse(event.data);
+          if (data.event === 'message' && data.message) {
+            insertPhrase(data.message);
+          }
+        } catch (e) {}
+      };
+      remoteSource.onopen = function () {
+        setStatus('スマホ連携中。コード: ' + state.remoteCode);
+      };
+      remoteSource.onerror = function () {
+        setStatus('スマホ連携の接続待ち…');
+      };
+    } catch (e) {
+      setStatus('スマホ連携を始められなかったよ');
+    }
+  }
+  remoteCheck.addEventListener('change', function () {
+    state.remoteOn = remoteCheck.checked;
+    save();
+    connectRemote();
+    if (!state.remoteOn) setStatus('スマホ連携を止めたよ');
+  });
+  remoteCodeInput.addEventListener('change', function () {
+    state.remoteCode = remoteCodeInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    remoteCodeInput.value = state.remoteCode;
+    save();
+    connectRemote();
+  });
   settings.appendChild(controls);
 
   var editArea = document.createElement('div');
@@ -1031,5 +1101,6 @@
   renderTabs();
   renderButtons();
   applyCollapsed();
+  connectRemote();
   setStatus('チャット欄をクリックしてから押してね');
 })();
