@@ -16,6 +16,7 @@
     color: 'pink',
     colors: [],
     panelWidth: null,
+    panelHeight: null,
     opacity: 0.88,
     pos: null
   };
@@ -42,7 +43,8 @@
     if (saved && Array.isArray(saved.colors)) {
       state.colors = saved.colors.map(function (c) { return THEMES[c] ? c : 'pink'; });
     }
-    if (saved && saved.panelWidth >= 200 && saved.panelWidth <= 540) state.panelWidth = saved.panelWidth;
+    if (saved && saved.panelWidth >= 200 && saved.panelWidth <= 720) state.panelWidth = saved.panelWidth;
+    if (saved && saved.panelHeight >= 160 && saved.panelHeight <= 1200) state.panelHeight = saved.panelHeight;
     if (saved && saved.opacity >= 0.5 && saved.opacity <= 1) state.opacity = saved.opacity;
     if (saved && saved.pos && typeof saved.pos.x === 'number' && typeof saved.pos.y === 'number') state.pos = saved.pos;
   } catch (e) { /* 保存データが読めない場合は初期値を使う */ }
@@ -227,7 +229,7 @@
     '.move{border:none;background:#d6336c;color:#fff;border-radius:12px;width:52px;height:38px;',
     'cursor:move;font-size:24px;line-height:1;padding:0;flex:none;touch-action:none}',
     '.move.locked{opacity:.4;cursor:default}',
-    '.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:52vh;overflow:auto;padding:2px}',
+    '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:2px}',
     '.phrase{border:2px solid #ff5c8a;border-radius:12px;cursor:grab;padding:10px 6px;font-weight:700;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.45);',
     'word-break:break-word;line-height:1.35;font-family:inherit}',
     '.phrase:active{cursor:grabbing}',
@@ -460,6 +462,8 @@
   function applySize() {
     var width = state.panelWidth || Math.round(Math.max(210, Math.min(360, state.fontSize * 19)));
     panel.style.width = width + 'px';
+    grid.style.maxHeight = state.panelHeight ? Math.max(80, state.panelHeight - 96) + 'px' : '52vh';
+    grid.style.gridTemplateColumns = 'repeat(auto-fill,minmax(' + Math.max(80, Math.round(state.fontSize * 7.5)) + 'px,1fr))';
     grid.style.gap = Math.max(4, Math.round(state.fontSize * 0.45)) + 'px';
     var padY = Math.max(4, Math.round(state.fontSize * 0.5));
     Array.prototype.forEach.call(grid.children, function (btn) {
@@ -602,20 +606,19 @@
     moveOffset = null;
   });
 
-  // 右下の⤡を掴んでUIサイズ変更（文字も一緒に変わる）
+  // 右下の⤡を掴んでUIサイズ変更（文字サイズは固定。広げるとボタンが横に増える）
   var resizeStart = null;
   resizeHandle.addEventListener('pointerdown', function (e) {
     if (state.locked) return;
-    resizeStart = { x: e.clientX, width: panel.getBoundingClientRect().width };
+    var rect = panel.getBoundingClientRect();
+    resizeStart = { x: e.clientX, y: e.clientY, width: rect.width, height: rect.height };
     resizeHandle.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
   resizeHandle.addEventListener('pointermove', function (e) {
     if (!resizeStart) return;
-    var width = Math.max(200, Math.min(540, Math.round(resizeStart.width + (e.clientX - resizeStart.x))));
-    state.panelWidth = width;
-    state.fontSize = Math.max(10, Math.min(28, Math.round(width / 19)));
-    fontInput.value = String(state.fontSize);
+    state.panelWidth = Math.max(200, Math.min(720, Math.round(resizeStart.width + (e.clientX - resizeStart.x))));
+    state.panelHeight = Math.max(160, Math.min(Math.round(window.innerHeight * 0.9), Math.round(resizeStart.height + (e.clientY - resizeStart.y))));
     applySize();
   });
   resizeHandle.addEventListener('pointerup', function () {
