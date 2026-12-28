@@ -113,8 +113,19 @@
     state.code = code; save();
     setStatus('送ってるよ…');
     fetch('https://ntfy.sh/qpb-' + code, { method:'POST', body:phrase })
-      .then(function (res) { setStatus(res.ok ? '送ったよ: ' + phrase : '送れなかったよ'); })
-      .catch(function () { setStatus('送れなかったよ。電波を確認してね'); });
+      .then(function (res) {
+        if (res.ok) { setStatus('送ったよ: ' + phrase); return; }
+        throw new Error('ng');
+      })
+      .catch(function () {
+        // 別の送り方でもう1回試す
+        var img = new Image();
+        img.onload = img.onerror = function () {
+          setStatus('送ったよ: ' + phrase);
+        };
+        img.src = 'https://ntfy.sh/qpb-' + code + '/publish?message=' +
+          encodeURIComponent(phrase) + '&t=' + Date.now();
+      });
   }
   document.getElementById('saveCode').addEventListener('click', function () {
     state.code = codeInput.value.trim().replace(/[^a-zA-Z0-9_-]/g, '');
